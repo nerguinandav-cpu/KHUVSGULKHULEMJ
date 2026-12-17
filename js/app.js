@@ -209,8 +209,9 @@ const App = (() => {
       }
       if (prof && prof.blocked) { await Cloud.signOut(); throw new Error('Таны бүртгэл хаагдсан байна. Системийн админтай холбогдоно уу.'); }
       if (prof && prof.role === 'pending') {
-        await Cloud.signOut(); toggleStaffRegister(role, false);
-        toast('Бүртгэл үүссэн. Системийн админ зөвшөөрсний дараа нэвтэрнэ үү.', 'info'); return;
+        const isNew = ui.staffRegister; await Cloud.signOut(); toggleStaffRegister(role, false);
+        toast(isNew ? 'Бүртгэл үүслээ. Системийн админ зөвшөөрсний дараа нэвтэрнэ үү.'
+                    : 'Таны бүртгэл зөвшөөрөл хүлээж байна. Системийн админ зөвшөөрсний дараа нэвтэрнэ үү.', 'info'); return;
       }
       if (!prof || prof.role !== role) {
         await Cloud.signOut();
@@ -306,7 +307,7 @@ const App = (() => {
     const kpis = [['Нийт хэрэглэгч', st.users, 'fa-users', 'text-slate-700'], ['Хүлэмж эрхлэгч', br.owner || 0, 'fa-user', 'text-brand-700'],
       ['Ажилтан', (br.advisor || 0) + (br.agronomist || 0) + (br.admin || 0), 'fa-id-badge', 'text-sky-700'], ['Хүлээгдэж буй', br.pending || 0, 'fa-user-clock', 'text-amber-600'],
       ['Нийт хүсэлт', st.requests, 'fa-inbox', 'text-slate-700'], ['Хариугүй (24ц+)', st.req_late, 'fa-triangle-exclamation', 'text-red-600'],
-      ['Шинэ хүсэлт', st.req_new, 'fa-envelope', 'text-red-600'], ['Агрономичид', st.req_expert, 'fa-microscope', 'text-purple-700'],
+      ['Шинэ хүсэлт', st.req_new, 'fa-envelope', 'text-red-600'], ['Агрономичид очсон', st.req_expert, 'fa-microscope', 'text-purple-700'],
       ['Хариулсан', st.req_answered, 'fa-check-double', 'text-brand-700'], ['Тусалсан / үгүй', `${st.helpful ?? 0} / ${st.unhelpful ?? 0}`, 'fa-heart', 'text-rose-600'],
       ['Мэдлэгийн сан', st.kb, 'fa-book', 'text-slate-700'], ['Хаагдсан', st.blocked, 'fa-ban', 'text-slate-500']];
     $('sa-kpis').innerHTML = kpis.map(([l, v, ic, c]) => `
@@ -620,7 +621,7 @@ const App = (() => {
     const nm = (Cloud.profile && Cloud.profile.full_name) || 'Зөвлөх';
     $('advisor-initials').textContent = initials(nm); $('advisor-greet').textContent = `Сайн байна уу, ${nm}`;
     const R = state.requests, cnt = s => R.filter(r => r.status === s).length;
-    const kpis = [['Шинэ хүсэлт', cnt('new'), 'text-red-600', 'fa-inbox'], ['Агрономичид', cnt('expert'), 'text-amber-600', 'fa-share-nodes'],
+    const kpis = [['Шинэ хүсэлт', cnt('new'), 'text-red-600', 'fa-inbox'], ['Агрономичид очсон', cnt('expert'), 'text-amber-600', 'fa-share-nodes'],
       ['Хариулсан', cnt('answered'), 'text-brand-700', 'fa-check-double'], ['Талбайн үзлэг', state.inspections.length, 'text-earth-600', 'fa-clipboard-check']];
     $('advisor-kpis').innerHTML = kpis.map(([l, v, c, ic]) => `
       <div class="card p-4"><div class="flex items-center justify-between"><span class="text-xs font-bold text-slate-500">${l}</span><i class="fa-solid ${ic} ${c}"></i></div>
