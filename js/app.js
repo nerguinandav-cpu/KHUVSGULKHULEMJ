@@ -3,28 +3,39 @@
 
 const App = (() => {
   const STORE_KEY = 'khh-state-v2';
-  const OWNER_CODE = 'ХВ-0412';
   const ROUTES = ['home', 'zovloh', 'agronomich', 'khyanalt', 'owner', 'advisor', 'agronomist', 'admin', 'learning', 'chatbot'];
 
   // ------------------------------------------------------------ STATE
   const clone = (o) => JSON.parse(JSON.stringify(o));
   function freshState() {
     return {
-      requests: clone(SEED.requests), harvests: clone(SEED.harvests), inspections: clone(SEED.inspections),
-      alerts: clone(SEED.alerts), kb: clone(SEED.kb), queue: [],
+      requests: [], harvests: [], inspections: [], alerts: [], kb: clone(SEED.kb), queue: [],
       learning: { done: {}, quizBest: null, offline: false },
       chat: [], settings: { apiUrl: '' }
     };
   }
   let state;
-  try { state = Object.assign(freshState(), JSON.parse(localStorage.getItem(STORE_KEY) || 'null') || {}); }
+  // Төхөөрөмж дээр зөвхөн сургалтын явц, чат, тохиргоог хадгална. Бусад өгөгдөл серверээс ирнэ.
+  const LOCAL_KEYS = ['learning', 'chat', 'settings', 'queue'];
+  const pickLocal = (o) => Object.fromEntries(LOCAL_KEYS.filter(k => k in (o || {})).map(k => [k, o[k]]));
+  try { state = Object.assign(freshState(), pickLocal(JSON.parse(localStorage.getItem(STORE_KEY) || 'null'))); }
   catch (e) { state = freshState(); }
   function save() {
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(pickLocal(state))); }
     catch (e) { // зураг ихдвэл чатын зургийг хасаад дахин оролдоно
       state.chat.forEach(m => delete m.photo);
-      try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (_) {}
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(pickLocal(state))); } catch (_) {}
     }
+  }
+  // Серверт бичих: алдаа гарвал мэдэгдэж, серверээс дахин ачаална
+  async function sync(promise, okMsg) {
+    try { await promise; if (okMsg) toast(okMsg, 'success'); return true; }
+    catch (err) { toast('Сервер рүү хадгалж чадсангүй: ' + err.message, 'error'); await refreshData(); render(); return false; }
+  }
+  async function refreshData() {
+    const p = Cloud.profile; if (!p) return;
+    try { Object.assign(state, await Cloud.loadAll(p.role)); }
+    catch (err) { toast('Өгөгдөл татаж чадсангүй: ' + err.message, 'error'); }
   }
 
   const ui = { route: 'home', ownerTab: 'history', advFilter: 'all', selReq: null, kbCat: 'Бүгд',
@@ -119,8 +130,6 @@ const App = (() => {
 
   // ------------------------------------------------------------ ROLES & AUTH
   // Туршилтын нэвтрэлт: зөвхөн интерфейсийг дүрээр салгана. Жинхэнэ хамгаалалтад сервер талын нэвтрэлт хэрэгтэй.
-  const SESSION_KEY = 'khh-session';
-  const STAFF_CODE = '2026';
   const ROLES = {
     owner: { title: 'Хүлэмж эрхлэгч', name: 'Б. Доржсүрэн', sub: 'Хүлэмж эрхлэгчийн апп', icon: 'fa-user', color: 'bg-brand-600',
       routes: [['owner', 'Миний хүлэмж', 'fa-house'], ['learning', 'Сургалт', 'fa-graduation-cap'], ['chatbot', 'AI Чатбот', 'fa-robot']] },
@@ -142,29 +151,57 @@ const App = (() => {
   };
   const roleOfRoute = (r) => Object.keys(ROLES).find(k => ROLES[k].routes.some(x => x[0] === r));
   function getSession() {
-    try { const v = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); return v && ROLES[v.role] ? v : null; } catch (e) { return null; }
+    const p = Cloud.profile;
+    return p && ROLES[p.role] ? { role: p.role, name: p.full_name || ROLES[p.role].title, profile: p } : null;
   }
+  const initials = (n) => String(n || '').replace(/[^A-Za-zА-Яа-яЁёӨөҮү ]/g, ' ').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '?';
+  function toggleOwnerRegister(force) {
+    ui.ownerRegister = typeof force === 'boolean' ? force : !ui.ownerRegister;
+    $('owner-register').classList.toggle('hidden', !ui.ownerRegister);
+    $('reg-name').required = ui.ownerRegister; $('reg-soum').required = ui.ownerRegister;
+    $('owner-login-btn').innerHTML = `<i class="fa-solid ${ui.ownerRegister ? 'fa-user-plus' : 'fa-right-to-bracket'} mr-1"></i> ${ui.ownerRegister ? 'Бүртгүүлэх' : 'Нэвтрэх'}`;
+    $('owner-mode-btn').textContent = ui.ownerRegister ? 'Бүртгэлтэй бол энд дарж нэвтэрнэ үү' : 'Анх удаа бол энд дарж бүртгүүлнэ үү';
+  }
+  const AUTH_ERR = { 'Invalid login credentials': 'Нэвтрэх мэдээлэл буруу байна.', 'User already registered': 'Энэ дугаар бүртгэлтэй байна. Нэвтэрнэ үү.' };
   const allowedRoutes = (sess) => sess ? ROLES[sess.role].routes.map(r => r[0]) : [];
 
-  function login(e, role) {
+  async function login(e, role) {
     e.preventDefault();
-    const val = $('login-' + role).value.trim();
-    if (role === 'owner') {
-      if (val.replace(/\D/g, '').length < 8) { toast('8 оронтой утасны дугаараа оруулна уу.', 'error'); return; }
-    } else if (val !== STAFF_CODE) {
-      toast('Нэвтрэх код буруу байна.', 'error'); $('login-' + role).value = ''; return;
-    }
-    try { localStorage.setItem(SESSION_KEY, JSON.stringify({ role, at: Date.now() })); } catch (err) {}
-    $('login-' + role).value = role === 'owner' ? val : '';
+    const form = e.target, btn = form.querySelector('button:not([type=button])');
+    if (btn.disabled) return;
+    btn.disabled = true; btn.classList.add('opacity-60');
+    try {
+      let prof;
+      if (role === 'owner') {
+        const phone = $('login-owner').value.replace(/\D/g, ''), pin = $('login-owner-pin').value.trim();
+        if (phone.length < 8) throw new Error('8 оронтой утасны дугаараа оруулна уу.');
+        if (!/^\d{4,8}$/.test(pin)) throw new Error('ПИН код 4–8 оронтой тоо байна.');
+        prof = ui.ownerRegister ? await Cloud.signUpOwner(phone, pin, $('reg-name').value.trim(), $('reg-soum').value.trim())
+                                : await Cloud.signInOwner(phone, pin);
+        $('login-owner-pin').value = '';
+      } else {
+        prof = await Cloud.signInStaff($('login-' + role + '-email').value, $('login-' + role).value);
+        $('login-' + role).value = '';
+      }
+      if (!prof || prof.role !== role) {
+        await Cloud.signOut();
+        throw new Error(prof ? `Энэ бүртгэл "${ROLES[role].title}" эрхгүй байна.` : 'Профайл олдсонгүй.');
+      }
+      await refreshData();
+    } catch (err) {
+      toast(AUTH_ERR[err.message] || err.message, 'error'); return;
+    } finally { btn.disabled = false; btn.classList.remove('opacity-60'); }
+    if (role === 'owner') toggleOwnerRegister(false);
     const target = ui.pending && allowedRoutes({ role }).includes(ui.pending) ? ui.pending : ROLES[role].routes[0][0];
     ui.pending = null;
-    toast(`${ROLES[role].title}: ${ROLES[role].name} нэвтэрлээ.`, 'success');
+    toast(`${ROLES[role].title}: ${getSession().name} нэвтэрлээ.`, 'success');
     if (location.hash === '#' + target) route(); else location.hash = '#' + target;
   }
-  function logout() {
+  async function logout() {
     const sess = getSession(), back = '#' + (sess ? PORTAL_OF[sess.role] : 'home');
-    try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
-    ui.pending = null;
+    await Cloud.signOut();
+    Object.assign(state, { requests: [], harvests: [], inspections: [], alerts: [], chat: [] }); save();
+    ui.pending = null; ui.selReq = null;
     if (location.hash === back) route(); else location.hash = back;
     toast('Системээс гарлаа.', 'info');
   }
@@ -177,7 +214,7 @@ const App = (() => {
     if (R) {
       $('user-avatar').className = `w-7 h-7 rounded-lg flex items-center justify-center text-xs text-white ${R.color}`;
       $('user-avatar').innerHTML = `<i class="fa-solid ${R.icon}"></i>`;
-      $('user-name').textContent = R.name; $('user-role').textContent = R.title;
+      $('user-name').textContent = sess.name; $('user-role').textContent = R.title;
     }
     const routes = R ? R.routes : [];
     const nav = $('main-nav');
@@ -274,6 +311,10 @@ const App = (() => {
           </div>
         </div>
       </div>` : '';
+    const p = Cloud.profile || {};
+    $('owner-initials').textContent = initials(p.full_name); $('owner-name').textContent = p.full_name || '';
+    $('owner-meta').textContent = [p.soum, p.code && 'Хүлэмж ' + p.code].filter(Boolean).join(' • ');
+    $('owner-code').textContent = p.code || '—'; $('owner-location').textContent = p.soum || '—';
     const total = SEED.modules.reduce((s, m) => s + m.lessons.length, 0);
     $('owner-learning-progress').textContent = `${Math.round(Object.keys(state.learning.done).length / total * 100)}% дууссан`;
     if (!$('harvest-date').value) $('harvest-date').value = new Date().toISOString().slice(0, 10);
@@ -290,7 +331,7 @@ const App = (() => {
     document.querySelectorAll('.owner-panel').forEach(p => p.classList.toggle('hidden', p.id !== 'owner-content-' + tab));
   }
   function renderOwnerRequests() {
-    const reqs = state.requests.filter(r => r.code === OWNER_CODE);
+    const reqs = state.requests;
     $('owner-req-count').textContent = `Нийт ${reqs.length} хүсэлт`;
     $('owner-requests-list').innerHTML = reqs.length ? reqs.map(req => {
       const answered = req.status === 'answered';
@@ -320,8 +361,8 @@ const App = (() => {
   }
   function rateAdvice(id, ok) {
     const r = state.requests.find(x => x.id === id); if (!r) return;
-    r.helpful = ok; save(); renderOwnerRequests();
-    toast(ok ? 'Таны үнэлгээ бүртгэгдлээ. Баярлалаа!' : 'Зөвлөх тантай дахин холбогдоно.', ok ? 'success' : 'info');
+    r.helpful = ok; renderOwnerRequests();
+    sync(Cloud.rateRequest(id, ok)).then(done => { if (done) toast(ok ? 'Таны үнэлгээ бүртгэгдлээ. Баярлалаа!' : 'Зөвлөх тантай дахин холбогдоно.', ok ? 'success' : 'info'); });
   }
 
   async function attachRequestPhoto(input) {
@@ -364,12 +405,12 @@ const App = (() => {
   }
 
   function newRequest(text, category, photoUrl, channel) {
-    const r = { id: Date.now(), code: OWNER_CODE, owner: 'Б. Доржсүрэн', soum: 'Мөрөн, 4-р баг', phone: '9938-4512',
+    const p = Cloud.profile || {};
+    const r = { id: Cloud.newId(), code: p.code || '', owner: p.full_name || '', soum: p.soum || '', phone: p.phone || '',
       channel, category, status: 'new', createdAt: Date.now(), text, photoUrl: photoUrl || '',
       internalNote: channel === 'chatbot' ? 'Чатбот итгэлтэй хариулж чадаагүй тул шилжүүлсэн.' : '', expertOpinion: '', finalAdvice: '', helpful: null };
-    state.requests.unshift(r); ui.selReq = r.id; save();
-    if (isOffline()) { enqueue('Зөвлөгөөний хүсэлт'); toast('Интернэтгүй тул хүсэлт утсан дээр хадгалагдлаа.', 'warning'); }
-    else toast('Таны хүсэлт зөвлөх Г. Сарантуяа руу илгээгдлээ!', 'success');
+    state.requests.unshift(r); ui.selReq = r.id;
+    sync(Cloud.addRequest(r), 'Таны хүсэлт зөвлөх рүү илгээгдлээ!');
     return r;
   }
   function submitNewAdviceRequest(e) {
@@ -414,15 +455,15 @@ const App = (() => {
     e.preventDefault();
     const kg = Number($('harvest-kg').value), sold = Number($('harvest-sold').value);
     if (sold > kg) { toast('Борлуулсан кг хураасан кг-аас их байж болохгүй.', 'error'); return; }
-    state.harvests.push({ id: Date.now(), crop: $('harvest-crop').value, date: $('harvest-date').value, kg, sold });
-    save(); renderHarvests();
+    const h = { id: Cloud.newId(), crop: $('harvest-crop').value, date: $('harvest-date').value, kg, sold };
+    state.harvests.push(h); renderHarvests();
     $('harvest-kg').value = ''; $('harvest-sold').value = '';
-    if (isOffline()) { enqueue('Ургацын бүртгэл'); toast('Ургацын бүртгэл утсан дээр хадгалагдлаа (Offline).', 'warning'); }
-    else toast('Ургацын бүртгэл амжилттай нэмэгдлээ!', 'success');
+    sync(Cloud.addHarvest(h), 'Ургацын бүртгэл амжилттай нэмэгдлээ!');
   }
   function deleteHarvest(id) {
     
-    state.harvests = state.harvests.filter(h => h.id !== id); save(); renderHarvests();
+    state.harvests = state.harvests.filter(h => h.id !== id); renderHarvests();
+    sync(Cloud.deleteHarvest(id));
   }
   function renderCalendar() {
     $('calendar-list').innerHTML = SEED.calendar.map(c => `
@@ -447,6 +488,8 @@ const App = (() => {
     phone: '<i class="fa-solid fa-phone text-emerald-600" title="Утас"></i>', chatbot: '<i class="fa-solid fa-robot text-violet-600" title="Чатбот"></i>'
   };
   function renderAdvisor() {
+    const nm = (Cloud.profile && Cloud.profile.full_name) || 'Зөвлөх';
+    $('advisor-initials').textContent = initials(nm); $('advisor-greet').textContent = `Сайн байна уу, ${nm}`;
     const R = state.requests, cnt = s => R.filter(r => r.status === s).length;
     const kpis = [['Шинэ хүсэлт', cnt('new'), 'text-red-600', 'fa-inbox'], ['Агрономичид', cnt('expert'), 'text-amber-600', 'fa-share-nodes'],
       ['Хариулсан', cnt('answered'), 'text-brand-700', 'fa-check-double'], ['Талбайн үзлэг', state.inspections.length, 'text-earth-600', 'fa-clipboard-check']];
@@ -529,19 +572,21 @@ const App = (() => {
   }
   function forwardToAgronomist(id) {
     const r = state.requests.find(x => x.id === id); if (!r) return;
-    r.status = 'expert'; r.internalNote = (r.internalNote ? r.internalNote + ' ' : '') + 'Агрономич руу нэг удаагийн холбоосоор илгээсэн.';
-    save(); renderAdvisor();
-    toast('Агрономич Др. Б. Энхтайван руу нууцлалтай холбоос илгээгдлээ!', 'info');
+    r.status = 'expert'; r.internalNote = (r.internalNote ? r.internalNote + ' ' : '') + 'Агрономич руу дамжуулсан.';
+    renderAdvisor();
+    sync(Cloud.updateRequest(id, { status: r.status, internalNote: r.internalNote }), 'Агрономич руу дамжууллаа. Эрхлэгчийн нэр, утас агрономичид харагдахгүй.');
   }
   function sendFinalAdvice(e, id) {
     e.preventDefault();
     const r = state.requests.find(x => x.id === id); if (!r) return;
     r.finalAdvice = $('advisor-final-input').value.trim(); r.status = 'answered'; r.helpful = null;
-    save(); renderAdvisor();
-    if (isOffline()) { enqueue('Зөвлөгөө'); toast('Офлайн: зөвлөгөө сүлжээ ороход илгээгдэнэ.', 'warning'); }
-    else toast(`${r.owner} (${r.code}) руу зөвлөгөө Push болон SMS-ээр илгээгдлээ!`, 'success');
+    renderAdvisor();
+    sync(Cloud.updateRequest(id, { finalAdvice: r.finalAdvice, status: 'answered', helpful: null }), `${r.owner || 'Эрхлэгч'} (${r.code || 'утсаар'}) руу зөвлөгөө илгээгдлээ!`);
   }
   function openInspection() {
+    const seen = new Map();
+    state.requests.forEach(r => { if (r.code && !seen.has(r.code)) seen.set(r.code, r.owner); });
+    $('insp-code').innerHTML = [...seen].map(([c, o]) => `<option value="${esc(c)}">${esc(c)} (${esc(o)})</option>`).join('') || '<option value="">Бүртгэлтэй хүлэмж алга</option>';
     $('inspection-timestamp').textContent = new Date().toLocaleTimeString('mn-MN', { hour: '2-digit', minute: '2-digit' });
     openModal('modal-inspection');
     if (navigator.geolocation) {
@@ -553,11 +598,12 @@ const App = (() => {
   function submitInspection(e) {
     e.preventDefault();
     const code = $('insp-code').value;
-    state.inspections.unshift({ id: Date.now(), code, status: $('insp-status').value, note: $('insp-note').value.trim(),
-      gps: $('inspection-gps').textContent, at: Date.now(), synced: !isOffline() });
-    save(); closeModal('modal-inspection'); $('insp-note').value = '';
-    if (isOffline()) { enqueue('Талбайн үзлэг'); toast(`Үзлэг (${code}) GPS тамгатайгаар утсан дээр хадгалагдлаа!`, 'warning'); }
-    else toast(`Талбайн үзлэг (${code}) амжилттай бүртгэгдлээ!`, 'success');
+    if (!code) { toast('Хүлэмжийн кодоо оруулна уу.', 'error'); return; }
+    const i = { id: Cloud.newId(), code, status: $('insp-status').value, note: $('insp-note').value.trim(),
+      gps: $('inspection-gps').textContent, at: Date.now(), synced: true };
+    state.inspections.unshift(i);
+    closeModal('modal-inspection'); $('insp-note').value = '';
+    sync(Cloud.addInspection(i), `Талбайн үзлэг (${code}) амжилттай бүртгэгдлээ!`).then(() => { if (ui.route === 'advisor') renderAdvisor(); });
     renderAdvisor();
   }
   function renderInspections() {
@@ -573,6 +619,7 @@ const App = (() => {
 
   // ------------------------------------------------------------ AGRONOMIST
   function renderAgronomist() {
+    $('agro-name').textContent = (Cloud.profile && Cloud.profile.full_name) || 'Агрономич';
     const cases = state.requests.filter(r => r.status === 'expert');
     const pending = cases.filter(c => !c.expertOpinion);
     $('agro-case-count').textContent = `${pending.length} хүлээгдэж буй`;
@@ -621,15 +668,18 @@ const App = (() => {
     const r = state.requests.find(x => x.id === id); if (!r) return;
     const op = $('op-' + id).value.trim();
     r.expertOpinion = op;
+    const author = (Cloud.profile && Cloud.profile.full_name) || 'Агрономич';
+    let kbItem = null;
     if ($('kbadd-' + id).checked) {
       const crop = /лоол/i.test(r.text) ? 'Улаан лооль' : /хэмх/i.test(r.text) ? 'Өргөст хэмх' : /чинжүү/i.test(r.text) ? 'Чинжүү' : 'Нийтлэг';
       const topic = /нунтаг|цагаан толбо/i.test(r.text + op) ? 'Нунтаг мөөг (агрономичийн дүгнэлт)' : /фитофтор|хүрэн/i.test(r.text + op) ? 'Хүрэн толбо, навч хуйлрах' : r.text.split(/[.?!]/)[0].slice(0, 50);
-      state.kb.unshift({ id: Date.now(), crop, category: r.category, topic, cause: r.text, action: op,
-        tags: tokens(r.text).slice(0, 8), author: 'Др. Б. Энхтайван', verified: true, isNew: true });
+      kbItem = { id: Cloud.newId(), crop, category: r.category, topic, cause: r.text, action: op,
+        tags: tokens(r.text).slice(0, 8), author, verified: true, isNew: true };
+      state.kb.unshift(kbItem);
     }
-    const added = $('kbadd-' + id).checked;
-    save(); renderAgronomist();
-    toast(added ? 'Дүгнэлт зөвлөх рүү илгээгдэж, мэдлэгийн санд нэмэгдлээ!' : 'Дүгнэлт зөвлөх рүү илгээгдлээ!', 'success');
+    renderAgronomist();
+    sync(Promise.all([Cloud.expertOpinion(id, op), kbItem && Cloud.saveKb(kbItem)]),
+      kbItem ? 'Дүгнэлт зөвлөх рүү илгээгдэж, мэдлэгийн санд нэмэгдлээ!' : 'Дүгнэлт зөвлөх рүү илгээгдлээ!');
   }
   function renderAgroKb() {
     const cats = ['Бүгд', 'Өвчин, хортон', 'Услалт, бордоо', 'Дулаан, хөрс'];
@@ -664,17 +714,18 @@ const App = (() => {
     const id = Number($('kb-id').value);
     const data = { crop: $('kb-crop').value, category: $('kb-cat').value, topic: $('kb-topic').value.trim(), cause: $('kb-cause').value.trim(),
       action: $('kb-action').value.trim(), tags: $('kb-tags').value.split(',').map(s => s.trim().toLowerCase()).filter(Boolean),
-      author: 'Др. Б. Энхтайван', verified: true };
-    if (id) Object.assign(state.kb.find(k => k.id === id), data);
-    else state.kb.unshift(Object.assign({ id: Date.now(), isNew: true }, data));
-    save(); closeModal('modal-kb-editor'); renderAgroKb();
-    toast('Мэдлэгийн сан шинэчлэгдлээ. Чатбот шууд ашиглана.', 'success');
+      author: (Cloud.profile && Cloud.profile.full_name) || 'Агрономич', verified: true };
+    let item = id && state.kb.find(k => k.id === id);
+    if (item) Object.assign(item, data);
+    else { item = Object.assign({ id: Cloud.newId(), isNew: true }, data); state.kb.unshift(item); }
+    closeModal('modal-kb-editor'); renderAgroKb();
+    sync(Cloud.saveKb(item), 'Мэдлэгийн сан шинэчлэгдлээ. Чатбот шууд ашиглана.');
   }
   function deleteKb() {
     const id = Number($('kb-id').value);
     if (!id) return;
-    state.kb = state.kb.filter(k => k.id !== id); save(); closeModal('modal-kb-editor'); renderAgroKb();
-    toast('Нийтлэл устгагдлаа.', 'info');
+    state.kb = state.kb.filter(k => k.id !== id); closeModal('modal-kb-editor'); renderAgroKb();
+    sync(Cloud.deleteKb(id), 'Нийтлэл устгагдлаа.');
   }
 
   // ------------------------------------------------------------ ADMIN
@@ -753,10 +804,9 @@ const App = (() => {
   }
   function sendAlert(e) {
     e.preventDefault();
-    state.alerts.unshift({ id: Date.now(), type: $('alert-type').value, soum: $('alert-soum').value, text: $('alert-text').value.trim(), at: Date.now() });
-    save(); $('alert-text').value = ''; renderAlertsLog();
-    const n = $('alert-soum').value === 'Бүх сум' ? '1,842' : (SEED.soums.find(s => s.name === $('alert-soum').value) || {}).count;
-    toast(`Анхааруулга ${n} хүлэмж эрхлэгчид илгээгдлээ.`, 'success');
+    const a = { id: Cloud.newId(), type: $('alert-type').value, soum: $('alert-soum').value, text: $('alert-text').value.trim(), at: Date.now() };
+    state.alerts.unshift(a); $('alert-text').value = ''; renderAlertsLog();
+    sync(Cloud.addAlert(a), `Анхааруулга (${a.soum}) нийтлэгдлээ. Эрхлэгчид апп-аа нээхэд харагдана.`);
   }
   function exportCsv() {
     const head = ['Сум', 'Хүлэмж', 'Ашиглалт %', 'Зөвлөгөө', 'Ургац (тн)', 'Хариуцсан зөвлөх'];
@@ -897,6 +947,7 @@ const App = (() => {
   function nextQuiz() { ui.quiz.i++; ui.quiz.picked = null; showQuiz(); }
   function showCert() {
     $('cert-score').textContent = state.learning.quizBest + '%';
+    $('cert-name').textContent = (Cloud.profile && Cloud.profile.full_name) || '';
     $('cert-date').textContent = new Date().toLocaleDateString('mn-MN');
     openModal('modal-cert');
   }
@@ -908,7 +959,7 @@ const App = (() => {
 
   // ------------------------------------------------------------ CHATBOT
   function chatGreeting() {
-    return { role: 'bot', html: `Сайн байна уу, Доржсүрэн гуай! Би агрономичдын баталсан <strong>мэдлэгийн сангаас</strong> хариулна. Асуултаа бичих, зураг илгээх эсвэл дуугаар асуугаарай.`,
+    return { role: 'bot', html: `Сайн байна уу${Cloud.profile && Cloud.profile.full_name ? ', ' + esc(Cloud.profile.full_name) : ''}! Би агрономичдын баталсан <strong>мэдлэгийн сангаас</strong> хариулна. Асуултаа бичих, зураг илгээх эсвэл дуугаар асуугаарай.`,
       chips: ['Навч шарлаад байна яах вэ?', 'Цагаан эрвээхэй устгах арга', 'Шөнө хүйтрэх гэж байна', 'Хэд хоног тутамд услах вэ?'] };
   }
   function renderChat() {
@@ -1077,18 +1128,25 @@ const App = (() => {
   }
 
   // ------------------------------------------------------------ INIT
-  function init() {
+  async function init() {
     $('chat-api-url').value = state.settings.apiUrl || '';
+    initPwa(); updateOfflineUi();
+    try { if (await Cloud.loadProfile()) await refreshData(); }
+    catch (err) { toast('Сервертэй холбогдож чадсангүй: ' + err.message, 'error'); }
     window.addEventListener('hashchange', route);
-    window.addEventListener('storage', e => { if (e.key === SESSION_KEY) route(); });
-    initPwa(); updateOfflineUi(); route();
+    // Өөр табаас нэвтрэх/гарах үед
+    Cloud.client.auth.onAuthStateChange((ev) => {
+      if (ev === 'SIGNED_OUT' && getSession()) { Cloud.loadProfile().then(route); }
+    });
+    window.addEventListener('focus', () => { if (getSession() && ['owner', 'advisor', 'agronomist', 'admin'].includes(ui.route)) refreshData().then(render); });
+    route();
     // Цаг тутам "x минутын өмнө" шинэчлэх
     setInterval(() => { if (!document.querySelector('.modal.flex') && ['owner', 'advisor'].includes(ui.route)) render(); }, 60000);
   }
   document.addEventListener('DOMContentLoaded', init);
 
   return {
-    toast, openModal, closeModal, toggleOffline, login, logout,
+    toast, openModal, closeModal, toggleOffline, login, logout, toggleOwnerRegister,
     switchOwnerTab, rateAdvice, attachRequestPhoto, toggleVoiceRecord, submitNewAdviceRequest, addHarvest, deleteHarvest,
     filterAdvisor, selectAdvisorRequest, forwardToAgronomist, sendFinalAdvice, useKbSuggestion, openInspection, submitInspection,
     submitAgronomistOpinion, insertText, renderAgroKb, setKbCat, openKbEditor, saveKb, deleteKb,

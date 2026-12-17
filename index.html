@@ -56,7 +56,7 @@
   </header>
 
   <div id="beta-banner" class="bg-sky-50 border-b border-sky-200 text-sky-900 text-xs sm:text-sm px-4 py-2 text-center no-print">
-    <i class="fa-solid fa-flask mr-1"></i><strong>Туршилтын хувилбар.</strong> Оруулсан мэдээлэл зөвхөн энэ төхөөрөмж дээр хадгалагдах бөгөөд жинхэнэ зөвлөх рүү илгээгдэхгүй. Бүх нэр, тоо жишээ өгөгдөл.
+    <i class="fa-solid fa-flask mr-1"></i><strong>Туршилтын хувилбар.</strong> Мэдээлэл сервер дээр хадгалагдана. Сумдын статистик одоогоор жишээ тоо.
   </div>
 
   <div id="toast-container" class="fixed bottom-20 sm:bottom-5 right-0 sm:right-5 z-[60] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
@@ -79,35 +79,49 @@
 
       <div class="max-w-md mx-auto w-full">
         <h2 class="text-xl font-extrabold text-slate-900 mb-1">Нэвтрэх</h2>
-        <p id="staff-hint" class="text-sm text-slate-500 mb-4">Туршилтын хувилбарт нэвтрэх код: <strong class="text-slate-800">2026</strong></p>
+        <p id="staff-hint" class="text-sm text-slate-500 mb-4">Ажилтны бүртгэлийг системийн админ үүсгэж өгнө.</p>
         <div class="space-y-4">
           <form data-portal="owner" onsubmit="App.login(event, 'owner')" class="card p-5 border-2 border-brand-200 space-y-3">
             <div class="flex items-center gap-3"><span class="w-12 h-12 rounded-xl bg-brand-600 text-white flex items-center justify-center text-xl"><i class="fa-solid fa-user"></i></span>
               <div><h3 class="font-extrabold text-slate-900">Хүлэмж эрхлэгч</h3><p class="text-xs text-slate-500">Зөвлөгөө авах, ургац бүртгэх, сургалт, чатбот</p></div></div>
             <label class="block text-xs font-bold text-slate-700" for="login-owner">Утасны дугаар</label>
-            <input id="login-owner" type="tel" inputmode="numeric" value="99384512" class="input text-base" autocomplete="tel">
-            <button class="btn-primary w-full py-3 text-sm"><i class="fa-solid fa-right-to-bracket mr-1"></i> Эрхлэгчээр нэвтрэх</button>
-            <p class="text-[11px] text-slate-400 text-center">Эсвэл хүлэмжийн хаалган дээрх QR кодыг уншуулна</p>
+            <input id="login-owner" type="tel" inputmode="numeric" required minlength="8" maxlength="12" placeholder="99xxxxxx" class="input text-base" autocomplete="tel">
+            <label class="block text-xs font-bold text-slate-700" for="login-owner-pin">ПИН код (4–8 оронтой тоо)</label>
+            <input id="login-owner-pin" type="password" inputmode="numeric" required minlength="4" maxlength="8" pattern="[0-9]{4,8}" placeholder="••••" class="input text-base" autocomplete="current-password">
+            <div id="owner-register" class="hidden space-y-3 pt-1">
+              <label class="block text-xs font-bold text-slate-700" for="reg-name">Овог нэр</label>
+              <input id="reg-name" type="text" maxlength="60" placeholder="Жишээ: Б. Доржсүрэн" class="input text-base" autocomplete="name">
+              <label class="block text-xs font-bold text-slate-700" for="reg-soum">Сум, баг</label>
+              <input id="reg-soum" type="text" maxlength="60" placeholder="Жишээ: Мөрөн, 4-р баг" class="input text-base">
+            </div>
+            <button id="owner-login-btn" class="btn-primary w-full py-3 text-sm"><i class="fa-solid fa-right-to-bracket mr-1"></i> Нэвтрэх</button>
+            <button type="button" id="owner-mode-btn" onclick="App.toggleOwnerRegister()" class="w-full text-xs font-bold text-brand-700 hover:underline">Анх удаа бол энд дарж бүртгүүлнэ үү</button>
           </form>
           <form data-portal="advisor" onsubmit="App.login(event, 'advisor')" class="card p-5 border-2 border-sky-200 space-y-3">
             <div class="flex items-center gap-3"><span class="w-12 h-12 rounded-xl bg-sky-600 text-white flex items-center justify-center text-xl"><i class="fa-solid fa-headset"></i></span>
               <div><h3 class="font-extrabold text-slate-900">Зөвлөх</h3><p class="text-xs text-slate-500">Хүсэлт хүлээн авах, хариулах, талбайн үзлэг</p></div></div>
-            <label class="block text-xs font-bold text-slate-700" for="login-advisor">Нэвтрэх код</label>
-            <input id="login-advisor" type="password" inputmode="numeric" placeholder="••••" class="input text-base" autocomplete="off">
+            <label class="block text-xs font-bold text-slate-700" for="login-advisor-email">Имэйл</label>
+            <input id="login-advisor-email" type="email" required class="input text-base" autocomplete="username">
+            <label class="block text-xs font-bold text-slate-700" for="login-advisor">Нууц үг</label>
+            <input id="login-advisor" type="password" required class="input text-base" autocomplete="current-password">
             <button class="w-full py-3 text-sm font-bold rounded-xl bg-sky-600 hover:bg-sky-700 text-white shadow transition"><i class="fa-solid fa-right-to-bracket mr-1"></i> Зөвлөхөөр нэвтрэх</button>
           </form>
           <form data-portal="agronomist" onsubmit="App.login(event, 'agronomist')" class="card p-5 border-2 border-purple-200 space-y-3">
             <div class="flex items-center gap-3"><span class="w-12 h-12 rounded-xl bg-purple-600 text-white flex items-center justify-center text-xl"><i class="fa-solid fa-microscope"></i></span>
               <div><h3 class="font-extrabold text-slate-900">Агрономич</h3><p class="text-xs text-slate-500">Мэргэжлийн дүгнэлт, мэдлэгийн сан</p></div></div>
-            <label class="block text-xs font-bold text-slate-700" for="login-agronomist">Нэвтрэх код</label>
-            <input id="login-agronomist" type="password" inputmode="numeric" placeholder="••••" class="input text-base" autocomplete="off">
+            <label class="block text-xs font-bold text-slate-700" for="login-agronomist-email">Имэйл</label>
+            <input id="login-agronomist-email" type="email" required class="input text-base" autocomplete="username">
+            <label class="block text-xs font-bold text-slate-700" for="login-agronomist">Нууц үг</label>
+            <input id="login-agronomist" type="password" required class="input text-base" autocomplete="current-password">
             <button class="w-full py-3 text-sm font-bold rounded-xl bg-purple-600 hover:bg-purple-700 text-white shadow transition"><i class="fa-solid fa-right-to-bracket mr-1"></i> Агрономичоор нэвтрэх</button>
           </form>
           <form data-portal="admin" onsubmit="App.login(event, 'admin')" class="card p-5 border-2 border-amber-200 space-y-3">
             <div class="flex items-center gap-3"><span class="w-12 h-12 rounded-xl bg-amber-500 text-white flex items-center justify-center text-xl"><i class="fa-solid fa-chart-pie"></i></span>
               <div><h3 class="font-extrabold text-slate-900">Аймгийн хяналт</h3><p class="text-xs text-slate-500">Сумдын үзүүлэлт, тайлан, анхааруулга түгээх</p></div></div>
-            <label class="block text-xs font-bold text-slate-700" for="login-admin">Нэвтрэх код</label>
-            <input id="login-admin" type="password" inputmode="numeric" placeholder="••••" class="input text-base" autocomplete="off">
+            <label class="block text-xs font-bold text-slate-700" for="login-admin-email">Имэйл</label>
+            <input id="login-admin-email" type="email" required class="input text-base" autocomplete="username">
+            <label class="block text-xs font-bold text-slate-700" for="login-admin">Нууц үг</label>
+            <input id="login-admin" type="password" required class="input text-base" autocomplete="current-password">
             <button class="w-full py-3 text-sm font-bold rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 shadow transition"><i class="fa-solid fa-right-to-bracket mr-1"></i> Хяналтаар нэвтрэх</button>
           </form>
         </div>
@@ -131,14 +145,14 @@
     <section id="view-owner" class="view hidden max-w-lg mx-auto space-y-5">
       <div class="card p-4 flex items-center justify-between">
         <div class="flex items-center gap-3">
-          <div class="w-12 h-12 rounded-2xl bg-brand-100 text-brand-700 flex items-center justify-center text-xl font-bold">БД</div>
+          <div id="owner-initials" class="w-12 h-12 rounded-2xl bg-brand-100 text-brand-700 flex items-center justify-center text-xl font-bold"></div>
           <div>
             <p class="text-xs text-slate-500 font-medium">Сайн байна уу,</p>
             <div class="flex items-center gap-2">
-              <h2 class="font-bold text-lg text-slate-900">Б. Доржсүрэн</h2>
+              <h2 id="owner-name" class="font-bold text-lg text-slate-900"></h2>
               <span class="bg-brand-100 text-brand-800 text-xs font-bold px-2.5 py-0.5 rounded-full">Идэвхтэй</span>
             </div>
-            <p class="text-xs text-slate-500"><i class="fa-solid fa-location-dot mr-1"></i>Мөрөн сум • Хүлэмж ХВ-0412</p>
+            <p class="text-xs text-slate-500"><i class="fa-solid fa-location-dot mr-1"></i><span id="owner-meta"></span></p>
           </div>
         </div>
         <button onclick="App.openModal('modal-qr-login')" class="p-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex flex-col items-center gap-1 transition">
@@ -177,11 +191,11 @@
       <div class="card p-5">
         <div class="flex items-center justify-between mb-3">
           <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Миний хүлэмж</span>
-          <span class="text-xs font-semibold text-brand-700 bg-brand-50 px-2.5 py-1 rounded-lg border border-brand-200"><i class="fa-solid fa-user-check mr-1"></i> Зөвлөх: Г. Сарантуяа</span>
+          <span class="text-xs font-semibold text-brand-700 bg-brand-50 px-2.5 py-1 rounded-lg border border-brand-200"><i class="fa-solid fa-user-check mr-1"></i> Аймгийн зөвлөх үйлчилгээ</span>
         </div>
         <div class="grid grid-cols-2 gap-3">
-          <div class="bg-slate-50 p-3 rounded-xl border border-slate-100"><span class="text-xs text-slate-500 block">Хүлэмжийн код</span><span class="text-lg font-extrabold text-slate-900">ХВ-0412</span></div>
-          <div class="bg-slate-50 p-3 rounded-xl border border-slate-100"><span class="text-xs text-slate-500 block">Байршил</span><span class="text-lg font-bold text-slate-900">Мөрөн, 4-р баг</span></div>
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-100"><span class="text-xs text-slate-500 block">Хүлэмжийн код</span><span id="owner-code" class="text-lg font-extrabold text-slate-900"></span></div>
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-100"><span class="text-xs text-slate-500 block">Байршил</span><span id="owner-location" class="text-lg font-bold text-slate-900"></span></div>
           <div class="bg-slate-50 p-3 rounded-xl border border-slate-100"><span class="text-xs text-slate-500 block">Хэмжээ / Төрөл</span><span class="text-base font-bold text-slate-900">6x12м (Нийлэг)</span></div>
           <div class="bg-slate-50 p-3 rounded-xl border border-slate-100"><span class="text-xs text-slate-500 block">Одоогийн таримал</span><span class="text-base font-bold text-brand-700">Өргөст хэмх, Лооль</span></div>
         </div>
@@ -255,13 +269,13 @@
     <section id="view-advisor" class="view hidden space-y-5">
       <div class="card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div class="flex items-center gap-3">
-          <div class="w-12 h-12 rounded-2xl bg-sky-100 text-sky-700 flex items-center justify-center text-lg font-bold">ГС</div>
+          <div id="advisor-initials" class="w-12 h-12 rounded-2xl bg-sky-100 text-sky-700 flex items-center justify-center text-lg font-bold"></div>
           <div>
             <div class="flex items-center gap-2 flex-wrap">
               <span class="bg-brand-100 text-brand-800 text-xs font-bold px-2.5 py-1 rounded-lg">Зөвлөхийн самбар</span>
-              <span class="text-xs text-slate-500 font-medium">Хариуцсан бүс: Мөрөн, Түнэл (145 хүлэмж)</span>
+              
             </div>
-            <h2 class="text-xl font-extrabold text-slate-900 mt-1">Сайн байна уу, Г. Сарантуяа</h2>
+            <h2 id="advisor-greet" class="text-xl font-extrabold text-slate-900 mt-1"></h2>
           </div>
         </div>
         <button onclick="App.openInspection()" class="bg-earth-600 hover:bg-earth-800 text-white font-bold px-4 py-2.5 rounded-xl text-sm shadow-sm flex items-center justify-center gap-2 transition">
@@ -304,9 +318,9 @@
         <div>
           <div class="flex items-center gap-2 flex-wrap">
             <span class="bg-purple-100 text-purple-800 text-xs font-bold px-2.5 py-1 rounded-lg">Агрономичийн самбар</span>
-            <span class="text-xs text-slate-500 font-medium">Чиглэл: Хөрс, ургамал хамгаалал</span>
+            
           </div>
-          <h2 class="text-xl font-extrabold text-slate-900 mt-1">Др. Б. Энхтайван</h2>
+          <h2 id="agro-name" class="text-xl font-extrabold text-slate-900 mt-1"></h2>
         </div>
         <div class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-600 flex items-center gap-2">
           <i class="fa-solid fa-shield-halved text-brand-600 text-base"></i>
@@ -566,12 +580,8 @@
       <div class="flex justify-end"><button onclick="App.closeModal('modal-qr-login')" class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-600" aria-label="Хаах"><i class="fa-solid fa-xmark"></i></button></div>
       <div class="w-20 h-20 rounded-2xl bg-brand-100 text-brand-700 flex items-center justify-center text-4xl mx-auto"><i class="fa-solid fa-qrcode"></i></div>
       <h3 class="text-xl font-extrabold text-slate-900">Хүлэмжийн QR нэвтрэлт</h3>
-      <p class="text-sm text-slate-600">Хүлэмжийн хаалган дээрх QR наалтыг уншуулж, бүртгэлтэй утасны дугаараа оруулан нэвтэрнэ.</p>
-      <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 text-left space-y-2">
-        <label class="text-xs font-bold text-slate-500 block" for="qr-phone">Утасны дугаар</label>
-        <input type="tel" id="qr-phone" value="99384512" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-base font-bold text-slate-900">
-      </div>
-      <button onclick="App.closeModal('modal-qr-login'); App.toast('ХВ-0412 хүлэмжийн бүртгэлээр амжилттай нэвтэрлээ!', 'success')" class="btn-primary w-full py-3.5 text-base">Нэвтрэх</button>
+      <p class="text-sm text-slate-600">Хүлэмжийн хаалган дээрх QR наалтыг уншуулж бүртгэл, үзлэгээ хурдан нээх боломж <strong>удахгүй нэмэгдэнэ</strong>.</p>
+      <button onclick="App.closeModal('modal-qr-login')" class="btn-primary w-full py-3.5 text-base">Ойлголоо</button>
     </div>
   </div>
 
@@ -589,7 +599,7 @@
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1" for="insp-code">Хүлэмжийн код (QR уншуулсан)</label>
           <select id="insp-code" class="w-full bg-brand-50 border border-brand-200 rounded-xl px-3 py-2 text-sm font-bold text-brand-900">
-            <option>ХВ-0412 (Б. Доржсүрэн)</option><option>ХВ-0891 (Ц. Мөнхбат)</option><option>ХВ-0154 (Д. Оюунцэцэг)</option><option>ХВ-0233 (Э. Ганбаатар)</option>
+            
           </select>
         </div>
         <div>
@@ -661,7 +671,7 @@
         <p class="text-2xl font-extrabold text-brand-800 mt-1" id="cert-name">Б. Доржсүрэн</p>
         <p class="text-sm text-slate-600 mt-2">6 модуль сургалтыг амжилттай дүүргэж, шалгалтад <strong id="cert-score"></strong> оноо авсныг гэрчилнэ.</p>
         <div class="flex justify-between items-end mt-8 text-xs text-slate-500">
-          <div class="text-left"><p class="font-bold text-slate-700">Др. Б. Энхтайван</p><p>Ахлах агрономич</p></div>
+          <div class="text-left"><p class="font-bold text-slate-700">Хөвсгөл аймгийн ХХААГ</p><p>Зөвлөх үйлчилгээ</p></div>
           <div class="text-right"><p class="font-bold text-slate-700" id="cert-date"></p><p>Хөвсгөл аймгийн ХХААГ</p></div>
         </div>
       </div>
@@ -688,7 +698,9 @@
     </div>
   </div>
 
+  <script src="js/vendor/supabase.js"></script>
   <script src="js/data.js"></script>
+  <script src="js/cloud.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

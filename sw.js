@@ -1,7 +1,7 @@
 /* Хөвсгөл Хүлэмж — Service Worker: офлайн ажиллагаа */
-const CACHE = 'khh-v5';
+const CACHE = 'khh-v6';
 const SHELL = [
-  './', './index.html', './css/app.css', './css/fa.css', './js/data.js', './js/app.js',
+  './', './index.html', './css/app.css', './css/fa.css', './js/vendor/supabase.js', './js/data.js', './js/cloud.js', './js/app.js',
   './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png',
   './webfonts/fa-solid-900.woff2', './webfonts/fa-brands-400.woff2', './webfonts/fa-regular-400.woff2',
   ...[400, 500, 600, 700, 800].flatMap(w => ['latin', 'cyrillic', 'cyrillic-ext'].map(s => `./fonts/inter-${s}-${w}-normal.woff2`))
