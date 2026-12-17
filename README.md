@@ -14,7 +14,13 @@
 - `/agronomich/` — Агрономич
 - `/khyanalt/` — Аймгийн хяналт
 
-Туршилтын ажилтны код: `2026`.
+## Сервер (Supabase)
+- Өгөгдлийн сангийн бүтэц: `supabase/schema.sql` (SQL Editor-т ажиллуулна, дахин ажиллуулж болно).
+- Authentication → Sign In / Providers → Email → **Confirm email** унтраалттай байна.
+- Эрхлэгч утасны дугаар + ПИН кодоор өөрөө бүртгүүлнэ.
+- Ажилтан: Authentication → Users → Add user (имэйл, нууц үг, Auto Confirm), дараа нь SQL Editor-т:
+  `select public.set_staff('имэйл', 'advisor' | 'agronomist' | 'admin', 'Нэр');`
+- Хөтөч дээр зөвхөн publishable түлхүүр (`js/cloud.js`). Secret түлхүүрийг хэзээ ч код руу бүү хий.
 
 ## Дэлгэцүүд
 `#home` Нүүр • `#owner` Хүлэмж эрхлэгч • `#advisor` Зөвлөх • `#agronomist` Агрономич •
