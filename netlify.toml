@@ -2,6 +2,9 @@
 [build]
   publish = "."
   command = ""
+  # Commit-ийн мессежинд [netlify] гэж байвал л Netlify шинэчлэгдэнэ.
+  # Бусад үед алгасна (кредит зарцуулахгүй). GitHub Pages бүх commit-ийг авна.
+  ignore = "git log -1 --pretty=%B | grep -qF '[netlify]' && exit 1 || exit 0"
 
 # Service worker болон manifest-ийг кэшлэхгүй — шинэ хувилбар шууд хүрнэ
 [[headers]]
