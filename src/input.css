@@ -15,6 +15,7 @@
   .input { @apply w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-semibold bg-white focus:ring-2 focus:ring-brand-500 outline-none; }
   .nav-btn { @apply px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all whitespace-nowrap text-slate-300 hover:text-white hover:bg-slate-700; }
   .nav-btn.active { @apply bg-brand-600 text-white shadow hover:bg-brand-600; }
+  .tile { @apply bg-white border border-slate-200 hover:border-brand-400 hover:bg-brand-50/50 rounded-2xl p-4 text-left transition shadow-sm block; }
   .bnav-btn { @apply flex-1 flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold text-slate-500; }
   .bnav-btn.active { @apply text-brand-700; }
   .chip { @apply text-xs bg-brand-50 text-brand-800 border border-brand-200 px-2.5 py-1 rounded-lg hover:bg-brand-100 font-medium; }
@@ -30,4 +31,8 @@
   body * { visibility:hidden; }
   .print-area, .print-area * { visibility:visible; }
   .print-area { position:absolute; inset:0; }
+}
+
+@layer base {
+  :focus-visible { outline: 3px solid #22c55e; outline-offset: 2px; }
 }

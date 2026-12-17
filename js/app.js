@@ -132,7 +132,7 @@ const App = (() => {
   // Туршилтын нэвтрэлт: зөвхөн интерфейсийг дүрээр салгана. Жинхэнэ хамгаалалтад сервер талын нэвтрэлт хэрэгтэй.
   const ROLES = {
     owner: { title: 'Хүлэмж эрхлэгч', name: 'Б. Доржсүрэн', sub: 'Хүлэмж эрхлэгчийн апп', icon: 'fa-user', color: 'bg-brand-600',
-      routes: [['owner', 'Миний хүлэмж', 'fa-house'], ['learning', 'Сургалт', 'fa-graduation-cap'], ['chatbot', 'AI Чатбот', 'fa-robot']] },
+      routes: [['owner', 'Миний хүлэмж', 'fa-house'], ['learning', 'Сургалт', 'fa-graduation-cap'], ['chatbot', 'Чатбот', 'fa-robot']] },
     advisor: { title: 'Зөвлөх', name: 'Г. Сарантуяа', sub: 'Зөвлөхийн систем', icon: 'fa-headset', color: 'bg-sky-600',
       routes: [['advisor', 'Хүсэлтүүд', 'fa-inbox']] },
     agronomist: { title: 'Агрономич', name: 'Др. Б. Энхтайван', sub: 'Агрономичийн систем', icon: 'fa-microscope', color: 'bg-purple-600',
@@ -238,7 +238,7 @@ const App = (() => {
 
   function renderChrome(sess) {
     const R = sess && ROLES[sess.role];
-    $('header-sub').textContent = R ? R.sub : 'Зөвлөх үйлчилгээний PWA';
+    $('header-sub').textContent = R ? R.sub : 'Зөвлөх үйлчилгээ';
     const chip = $('user-chip');
     chip.classList.toggle('hidden', !R); chip.classList.toggle('flex', !!R);
     if (R) {
@@ -249,7 +249,8 @@ const App = (() => {
     const routes = R ? R.routes : [];
     const nav = $('main-nav');
     nav.innerHTML = routes.map(([k, l, ic]) => `<a href="#${k}" data-route="${k}" class="nav-btn"><i class="fa-solid ${ic} mr-1"></i>${l}</a>`).join('');
-    nav.classList.toggle('hidden', routes.length < 2); nav.classList.toggle('flex', routes.length >= 2);
+    // Утсан дээр доод цэс ашиглана; дээд цэс зөвхөн том дэлгэцэд
+    nav.classList.add('hidden'); nav.classList.toggle('sm:flex', routes.length >= 2); nav.classList.remove('flex');
     const bn = $('bottom-nav');
     bn.innerHTML = routes.map(([k, l, ic]) => `<a href="#${k}" data-route="${k}" class="bnav-btn"><i class="fa-solid ${ic} text-base"></i>${l}</a>`).join('');
     bn.classList.toggle('hidden', routes.length < 2); bn.classList.toggle('flex', routes.length >= 2);
@@ -409,7 +410,7 @@ const App = (() => {
     $('staff-hint').classList.toggle('hidden', p === 'owner');
     if (ui.staffRegister) toggleStaffRegister(p, false);
     $('home-howto').classList.toggle('hidden', p !== 'owner');
-    $('header-sub').textContent = p === 'owner' ? 'Зөвлөх үйлчилгээний PWA' : PORTAL_TEXT[p][0];
+    $('header-sub').textContent = p === 'owner' ? 'Зөвлөх үйлчилгээ' : PORTAL_TEXT[p][0];
   }
 
   // ------------------------------------------------------------ OWNER
@@ -434,8 +435,15 @@ const App = (() => {
       </div>` : '';
     const p = Cloud.profile || {};
     $('owner-initials').textContent = initials(p.full_name); $('owner-name').textContent = p.full_name || '';
-    $('owner-meta').textContent = [p.soum, p.code && 'Хүлэмж ' + p.code].filter(Boolean).join(' • ');
-    $('owner-code').textContent = p.code || '—'; $('owner-location').textContent = p.soum || '—';
+    $('owner-code').textContent = p.code || '—'; $('owner-location').textContent = p.soum || 'Байршил оруулаагүй';
+    // Шинээр ирсэн зөвлөгөөг онцолж харуулна
+    const fresh = state.requests.filter(r => r.status === 'answered' && r.helpful === null);
+    $('owner-news').innerHTML = fresh.length ? `
+      <button onclick="App.switchOwnerTab('history'); document.getElementById('owner-tabs').scrollIntoView({behavior:'smooth'})"
+        class="w-full flex items-center gap-3 bg-brand-50 border-2 border-brand-500 rounded-2xl p-4 text-left fade-in">
+        <span class="w-11 h-11 rounded-full bg-brand-600 text-white flex items-center justify-center text-lg shrink-0"><i class="fa-solid fa-envelope-open-text"></i></span>
+        <span class="flex-1"><span class="block font-extrabold text-brand-900">Танд ${fresh.length} зөвлөгөө ирсэн байна</span>
+        <span class="block text-xs text-brand-800">Энд дарж уншаарай</span></span><i class="fa-solid fa-chevron-right text-brand-700"></i></button>` : '';
     const total = SEED.modules.reduce((s, m) => s + m.lessons.length, 0);
     $('owner-learning-progress').textContent = `${Math.round(Object.keys(state.learning.done).length / total * 100)}% дууссан`;
     if (!$('harvest-date').value) $('harvest-date').value = new Date().toISOString().slice(0, 10);

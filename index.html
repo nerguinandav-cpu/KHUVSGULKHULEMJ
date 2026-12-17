@@ -19,29 +19,29 @@
 
   <!-- ============================ HEADER ============================ -->
   <header class="bg-slate-900 text-white sticky top-0 z-40 shadow-md border-b border-slate-700 no-print">
-    <div class="max-w-screen-2xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
-      <a href="#home" class="flex items-center gap-2.5">
+    <div class="max-w-screen-2xl mx-auto px-3 sm:px-6 py-2 sm:py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <a href="#home" class="flex items-center gap-2.5 min-w-0">
         <div class="w-9 h-9 rounded-xl bg-brand-600 flex items-center justify-center text-white font-bold text-lg shadow-inner">
           <i class="fa-solid fa-seedling"></i>
         </div>
         <div>
           <span class="font-bold text-base sm:text-lg tracking-tight block leading-none">Хөвсгөл Хүлэмж</span>
-          <span class="text-[11px] text-slate-400 font-medium" id="header-sub">Зөвлөх үйлчилгээний PWA</span>
+          <span class="text-[11px] text-slate-400 font-medium truncate block" id="header-sub">Зөвлөх үйлчилгээ</span>
         </div>
       </a>
 
-      <div class="flex items-center gap-2 order-2 lg:order-3">
+      <div class="flex items-center gap-1.5 sm:gap-2 order-2 lg:order-3 shrink-0">
         <div id="user-chip" class="hidden items-center gap-2 bg-white/10 rounded-xl pl-1.5 pr-1 py-1">
           <span id="user-avatar" class="w-7 h-7 rounded-lg flex items-center justify-center text-xs"><i class="fa-solid fa-user"></i></span>
           <span class="hidden sm:block leading-tight"><span id="user-name" class="block text-xs font-bold"></span><span id="user-role" class="block text-[10px] text-slate-400"></span></span>
-          <button onclick="App.logout()" class="ml-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white/10 hover:bg-red-500/80 transition" title="Системээс гарах"><i class="fa-solid fa-right-from-bracket sm:mr-1"></i><span class="hidden sm:inline">Гарах</span></button>
+          <button onclick="App.logout()" class="ml-1 px-2.5 py-2 rounded-lg text-xs font-semibold bg-white/10 hover:bg-red-500/80 transition" title="Системээс гарах" aria-label="Системээс гарах"><i class="fa-solid fa-right-from-bracket sm:mr-1"></i><span class="hidden sm:inline">Гарах</span></button>
         </div>
         <button id="install-btn" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 transition">
           <i class="fa-solid fa-download"></i><span class="hidden sm:inline">Суулгах</span>
         </button>
-        <button onclick="App.toggleOffline()" id="offline-toggle-btn" title="Офлайн горимыг турших" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20 transition-all">
+        <button onclick="App.toggleOffline()" id="offline-toggle-btn" title="Сүлжээний төлөв" aria-label="Сүлжээний төлөв" class="flex items-center gap-2 px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-xl text-xs font-semibold border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20 transition-all">
           <span id="offline-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
-          <span id="offline-label">Онлайн</span>
+          <span id="offline-label" class="hidden sm:inline">Онлайн</span>
         </button>
       </div>
 
@@ -55,8 +55,8 @@
     </div>
   </header>
 
-  <div id="beta-banner" class="bg-sky-50 border-b border-sky-200 text-sky-900 text-xs sm:text-sm px-4 py-2 text-center no-print">
-    <i class="fa-solid fa-flask mr-1"></i><strong>Туршилтын хувилбар.</strong> Мэдээлэл сервер дээр хадгалагдана. Сумдын статистик одоогоор жишээ тоо.
+  <div id="beta-banner" class="bg-sky-50 border-b border-sky-200 text-sky-900 text-xs px-4 py-1.5 text-center no-print">
+    <i class="fa-solid fa-flask mr-1"></i><strong>Туршилтын хувилбар</strong><span class="hidden sm:inline"> — санал, алдаагаа зөвлөхдөө хэлээрэй</span>
   </div>
 
   <div id="toast-container" class="fixed bottom-20 sm:bottom-5 right-0 sm:right-5 z-[60] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
@@ -72,8 +72,8 @@
         <div class="absolute right-24 -bottom-16 w-48 h-48 rounded-full bg-white/5"></div>
         <div class="relative max-w-2xl">
           <span class="inline-flex items-center gap-2 text-xs font-bold bg-white/15 px-3 py-1 rounded-full"><i class="fa-solid fa-location-dot"></i> Хөвсгөл аймаг • 24 сум</span>
-          <h1 id="home-title" class="text-3xl sm:text-4xl font-extrabold tracking-tight mt-4 leading-tight">Хүлэмжийн зөвлөх үйлчилгээ</h1>
-          <p id="home-lead" class="text-brand-100 mt-3 text-base sm:text-lg"></p>
+          <h1 id="home-title" class="text-2xl sm:text-4xl font-extrabold tracking-tight mt-3 sm:mt-4 leading-tight">Хүлэмжийн зөвлөх үйлчилгээ</h1>
+          <p id="home-lead" class="text-brand-100 mt-2 sm:mt-3 text-sm sm:text-lg"></p>
         </div>
       </div>
 
@@ -185,15 +185,16 @@
             <p class="text-xs text-slate-500 font-medium">Сайн байна уу,</p>
             <div class="flex items-center gap-2">
               <h2 id="owner-name" class="font-bold text-lg text-slate-900"></h2>
-              <span class="bg-brand-100 text-brand-800 text-xs font-bold px-2.5 py-0.5 rounded-full">Идэвхтэй</span>
             </div>
-            <p class="text-xs text-slate-500"><i class="fa-solid fa-location-dot mr-1"></i><span id="owner-meta"></span></p>
+            <p class="text-xs text-slate-500"><i class="fa-solid fa-location-dot mr-1"></i><span id="owner-location"></span></p>
           </div>
         </div>
-        <button onclick="App.openModal('modal-qr-login')" class="p-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex flex-col items-center gap-1 transition">
-          <i class="fa-solid fa-qrcode text-lg text-brand-700"></i><span>QR нэвтрэх</span>
-        </button>
+        <div class="text-right shrink-0">
+          <span class="text-[11px] text-slate-500 block">Хүлэмжийн код</span>
+          <span id="owner-code" class="text-base font-extrabold text-slate-900"></span>
+        </div>
       </div>
+      <div id="owner-news"></div>
 
       <div id="owner-alert"></div>
 
@@ -209,39 +210,26 @@
       </button>
 
       <div class="grid grid-cols-2 gap-3">
-        <button onclick="App.switchOwnerTab('harvest'); document.getElementById('owner-tabs').scrollIntoView({behavior:'smooth'})" class="bg-brand-600 hover:bg-brand-700 text-white rounded-2xl p-4 text-left transition shadow-sm">
-          <i class="fa-solid fa-basket-shopping text-xl"></i><span class="block font-extrabold mt-2">Ургац бүртгэх</span><span class="text-xs text-brand-100">Хураасан, борлуулсан кг</span>
+        <button onclick="App.switchOwnerTab('harvest'); document.getElementById('owner-tabs').scrollIntoView({behavior:'smooth'})" class="tile">
+          <i class="fa-solid fa-basket-shopping text-xl text-brand-600"></i><span class="block font-extrabold mt-2 text-slate-900">Ургац бүртгэх</span><span class="text-xs text-slate-500">Хураасан, зарсан кг</span>
         </button>
-        <a href="#learning" class="bg-brand-600 hover:bg-brand-700 text-white rounded-2xl p-4 text-left transition shadow-sm">
-          <i class="fa-solid fa-graduation-cap text-xl"></i><span class="block font-extrabold mt-2">Сургалт үзэх</span><span class="text-xs text-brand-100" id="owner-learning-progress">0% дууссан</span>
+        <a href="#learning" class="tile">
+          <i class="fa-solid fa-graduation-cap text-xl text-brand-600"></i><span class="block font-extrabold mt-2 text-slate-900">Сургалт үзэх</span><span class="text-xs text-slate-500" id="owner-learning-progress">0% дууссан</span>
         </a>
-        <a href="#chatbot" class="bg-brand-600 hover:bg-brand-700 text-white rounded-2xl p-4 text-left transition shadow-sm">
-          <i class="fa-solid fa-comments text-xl"></i><span class="block font-extrabold mt-2">Агро-Зөвлөх</span><span class="text-xs text-brand-100">AI чатбот, 24/7</span>
+        <a href="#chatbot" class="tile">
+          <i class="fa-solid fa-robot text-xl text-brand-600"></i><span class="block font-extrabold mt-2 text-slate-900">Шуурхай асуулт</span><span class="text-xs text-slate-500">Чатбот шууд хариулна</span>
         </a>
-        <button onclick="App.openModal('modal-qr-login')" class="bg-brand-600 hover:bg-brand-700 text-white rounded-2xl p-4 text-left transition shadow-sm">
-          <i class="fa-solid fa-qrcode text-xl"></i><span class="block font-extrabold mt-2">QR унших</span><span class="text-xs text-brand-100">Хүлэмжийн наалт</span>
+        <button onclick="App.switchOwnerTab('calendar'); document.getElementById('owner-tabs').scrollIntoView({behavior:'smooth'})" class="tile">
+          <i class="fa-solid fa-calendar-days text-xl text-brand-600"></i><span class="block font-extrabold mt-2 text-slate-900">Ажлын хуанли</span><span class="text-xs text-slate-500">Одоо юу хийх вэ</span>
         </button>
-      </div>
-
-      <div class="card p-5">
-        <div class="flex items-center justify-between mb-3">
-          <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Миний хүлэмж</span>
-          <span class="text-xs font-semibold text-brand-700 bg-brand-50 px-2.5 py-1 rounded-lg border border-brand-200"><i class="fa-solid fa-user-check mr-1"></i> Аймгийн зөвлөх үйлчилгээ</span>
-        </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div class="bg-slate-50 p-3 rounded-xl border border-slate-100"><span class="text-xs text-slate-500 block">Хүлэмжийн код</span><span id="owner-code" class="text-lg font-extrabold text-slate-900"></span></div>
-          <div class="bg-slate-50 p-3 rounded-xl border border-slate-100"><span class="text-xs text-slate-500 block">Байршил</span><span id="owner-location" class="text-lg font-bold text-slate-900"></span></div>
-          <div class="bg-slate-50 p-3 rounded-xl border border-slate-100"><span class="text-xs text-slate-500 block">Хэмжээ / Төрөл</span><span class="text-base font-bold text-slate-900">6x12м (Нийлэг)</span></div>
-          <div class="bg-slate-50 p-3 rounded-xl border border-slate-100"><span class="text-xs text-slate-500 block">Одоогийн таримал</span><span class="text-base font-bold text-brand-700">Өргөст хэмх, Лооль</span></div>
-        </div>
       </div>
 
      </div>
      <div class="lg:col-span-7 space-y-5">
       <div id="owner-tabs" class="grid grid-cols-3 gap-1.5 bg-slate-200/70 p-1.5 rounded-2xl scroll-mt-28">
-        <button onclick="App.switchOwnerTab('history')" data-otab="history" class="owner-tab py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition"><i class="fa-solid fa-clock-rotate-left mr-1"></i> Түүх</button>
-        <button onclick="App.switchOwnerTab('harvest')" data-otab="harvest" class="owner-tab py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition"><i class="fa-solid fa-basket-shopping mr-1"></i> Ургац</button>
-        <button onclick="App.switchOwnerTab('calendar')" data-otab="calendar" class="owner-tab py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition"><i class="fa-solid fa-calendar-days mr-1"></i> Хуанли</button>
+        <button onclick="App.switchOwnerTab('history')" data-otab="history" class="owner-tab py-3 px-2 rounded-xl text-xs sm:text-sm font-bold transition"><i class="fa-solid fa-clock-rotate-left mr-1"></i> Миний асуултууд</button>
+        <button onclick="App.switchOwnerTab('harvest')" data-otab="harvest" class="owner-tab py-3 px-2 rounded-xl text-xs sm:text-sm font-bold transition"><i class="fa-solid fa-basket-shopping mr-1"></i> Ургац</button>
+        <button onclick="App.switchOwnerTab('calendar')" data-otab="calendar" class="owner-tab py-3 px-2 rounded-xl text-xs sm:text-sm font-bold transition"><i class="fa-solid fa-calendar-days mr-1"></i> Хуанли</button>
       </div>
 
       <div id="owner-content-history" class="owner-panel space-y-3">
@@ -326,7 +314,7 @@
 
       <div class="flex flex-wrap items-center justify-between gap-3 card p-3">
         <div class="flex flex-wrap items-center gap-1.5" id="advisor-filters"></div>
-        <div class="flex items-center gap-2 text-xs font-semibold text-slate-500 px-2 flex-wrap">
+        <div class="hidden xl:flex items-center gap-2 text-xs font-semibold text-slate-500 px-2 flex-wrap">
           <span>Суваг:</span>
           <span class="bg-slate-100 px-2 py-1 rounded-md text-slate-700"><i class="fa-solid fa-mobile-screen mr-1"></i>Апп</span>
           <span class="bg-sky-50 px-2 py-1 rounded-md text-sky-700"><i class="fa-brands fa-telegram mr-1"></i>Telegram</span>
@@ -444,6 +432,7 @@
           <span class="text-xs font-extrabold uppercase tracking-wider text-brand-700 bg-brand-50 px-2.5 py-1 rounded-lg">Хөвсгөл аймгийн ХХААГ</span>
           <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1.5">Хүлэмжийн аж ахуйн нэгдсэн хяналт</h2>
           <p class="text-sm text-slate-500">2026–2027 оны тариалалтын улирлын тайлан</p>
+          <p class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1 mt-2 inline-block"><i class="fa-solid fa-circle-info mr-1"></i>Сумдын тоо, зураглал, график одоогоор жишээ өгөгдөл. Бодит бүртгэл нэмэгдэхээр шинэчлэгдэнэ.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2.5">
           <button onclick="App.exportCsv()" class="bg-emerald-700 hover:bg-emerald-800 text-white font-bold px-4 py-2.5 rounded-xl text-sm shadow-sm flex items-center gap-2 transition"><i class="fa-solid fa-file-excel"></i><span>Excel (CSV)</span></button>
@@ -456,7 +445,7 @@
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div class="lg:col-span-5 card p-5 flex flex-col">
           <div class="flex items-center justify-between mb-3">
-            <h3 class="font-bold text-base text-slate-900">Хүлэмжийн зураглал</h3>
+            <h3 class="font-bold text-base text-slate-900">Хүлэмжийн зураглал <span class="ml-1 align-middle text-[10px] font-bold uppercase tracking-wide bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded">Жишээ өгөгдөл</span></h3>
             <span class="text-xs bg-slate-100 px-2.5 py-1 rounded-lg font-semibold text-slate-600">GPS байршил</span>
           </div>
           <div class="relative flex-1 min-h-[300px] bg-slate-100 rounded-xl border border-slate-200 overflow-hidden flex flex-col">
@@ -481,7 +470,7 @@
 
         <div class="lg:col-span-7 card p-5 overflow-hidden flex flex-col">
           <div class="flex items-center justify-between mb-4 gap-2 flex-wrap">
-            <h3 class="font-bold text-base text-slate-900">Сум тус бүрийн үзүүлэлт</h3>
+            <h3 class="font-bold text-base text-slate-900">Сум тус бүрийн үзүүлэлт <span class="ml-1 align-middle text-[10px] font-bold uppercase tracking-wide bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded">Жишээ өгөгдөл</span></h3>
             <span class="text-xs font-semibold text-slate-500">Багана дээр дарж эрэмбэлнэ</span>
           </div>
           <div class="overflow-x-auto">
@@ -505,7 +494,7 @@
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div class="lg:col-span-7 card p-5">
           <div class="flex items-center justify-between mb-4">
-            <h3 class="font-bold text-base text-slate-900">Сар бүрийн ургац (тонн)</h3>
+            <h3 class="font-bold text-base text-slate-900">Сар бүрийн ургац (тонн) <span class="ml-1 align-middle text-[10px] font-bold uppercase tracking-wide bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded">Жишээ өгөгдөл</span></h3>
             <span class="text-xs text-slate-500">2026 он</span>
           </div>
           <div id="admin-chart"></div>
@@ -584,7 +573,7 @@
             <div class="w-10 h-10 rounded-xl bg-brand-600 flex items-center justify-center"><i class="fa-solid fa-robot"></i></div>
             <div>
               <h4 class="font-bold text-sm">Агро-Зөвлөх Чатбот</h4>
-              <span class="text-[11px] text-brand-200 block">Claude AI • Баталгаажсан мэдлэгийн сангаас хариулна</span>
+              <span class="text-[11px] text-brand-200 block">Агрономичдын баталсан мэдлэгийн сангаас хариулна</span>
             </div>
           </div>
           <div class="flex items-center gap-1.5">
