@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Хөвсгөл Хүлэмж — Зөвлөх үйлчилгээний цогц систем</title>
-  <meta name="claude:search" content="Хүлэмжийн зөвлөх үйлчилгээний вэб апп: эзэн зураг, дуугаар зөвлөгөө хүсэж ургацаа бүртгэнэ, зөвлөх ба агрономич хүсэлтэд хариулж мэдлэгийн сан бүрдүүлнэ. Аймгийн хяналтын самбар, цахим сургалт, тест, гэрчилгээ, мэдлэгийн сангаас хариулдаг чатботтой. Ногоон өнгөтэй, гар утсанд зориулсан PWA.">
-  <meta name="description" content="Хөвсгөл аймгийн 1800 хүлэмжийн зөвлөх үйлчилгээний PWA: хүлэмжийн эзэн, зөвлөх, агрономич, аймгийн хяналт, цахим сургалт, AI чатбот.">
+  <meta name="claude:search" content="Хүлэмжийн зөвлөх үйлчилгээний вэб апп: эрхлэгч зураг, дуугаар зөвлөгөө хүсэж ургацаа бүртгэнэ, зөвлөх ба агрономич хүсэлтэд хариулж мэдлэгийн сан бүрдүүлнэ. Аймгийн хяналтын самбар, цахим сургалт, тест, гэрчилгээ, мэдлэгийн сангаас хариулдаг чатботтой. Ногоон өнгөтэй, гар утсанд зориулсан PWA.">
+  <meta name="description" content="Хөвсгөл аймгийн 1800 хүлэмжийн зөвлөх үйлчилгээний PWA: хүлэмж эрхлэгч, зөвлөх, агрономич, аймгийн хяналт, цахим сургалт, AI чатбот.">
   <meta name="theme-color" content="#166534">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -83,10 +83,10 @@
         <div class="grid sm:grid-cols-2 gap-4">
           <form onsubmit="App.login(event, 'owner')" class="card p-5 border-2 border-brand-200 space-y-3">
             <div class="flex items-center gap-3"><span class="w-12 h-12 rounded-xl bg-brand-600 text-white flex items-center justify-center text-xl"><i class="fa-solid fa-user"></i></span>
-              <div><h3 class="font-extrabold text-slate-900">Хүлэмжийн эзэн</h3><p class="text-xs text-slate-500">Зөвлөгөө авах, ургац бүртгэх, сургалт, чатбот</p></div></div>
+              <div><h3 class="font-extrabold text-slate-900">Хүлэмж эрхлэгч</h3><p class="text-xs text-slate-500">Зөвлөгөө авах, ургац бүртгэх, сургалт, чатбот</p></div></div>
             <label class="block text-xs font-bold text-slate-700" for="login-owner">Утасны дугаар</label>
             <input id="login-owner" type="tel" inputmode="numeric" value="99384512" class="input text-base" autocomplete="tel">
-            <button class="btn-primary w-full py-3 text-sm"><i class="fa-solid fa-right-to-bracket mr-1"></i> Эзнээр нэвтрэх</button>
+            <button class="btn-primary w-full py-3 text-sm"><i class="fa-solid fa-right-to-bracket mr-1"></i> Эрхлэгчээр нэвтрэх</button>
             <p class="text-[11px] text-slate-400 text-center">Эсвэл хүлэмжийн хаалган дээрх QR кодыг уншуулна</p>
           </form>
           <form onsubmit="App.login(event, 'advisor')" class="card p-5 space-y-3">
@@ -116,7 +116,7 @@
       <div class="card p-5 sm:p-6">
         <h2 class="text-lg font-extrabold text-slate-900 mb-4">Зөвлөгөө хэрхэн явдаг вэ?</h2>
         <ol class="grid sm:grid-cols-5 gap-3 text-sm">
-          <li class="bg-slate-50 rounded-xl p-3 border border-slate-100"><span class="font-extrabold text-brand-700">1.</span> Эзэн зураг/дуугаар асуулт илгээнэ</li>
+          <li class="bg-slate-50 rounded-xl p-3 border border-slate-100"><span class="font-extrabold text-brand-700">1.</span> Эрхлэгч зураг/дуугаар асуулт илгээнэ</li>
           <li class="bg-slate-50 rounded-xl p-3 border border-slate-100"><span class="font-extrabold text-brand-700">2.</span> Чатбот мэдлэгийн сангаас шууд хариулна</li>
           <li class="bg-slate-50 rounded-xl p-3 border border-slate-100"><span class="font-extrabold text-brand-700">3.</span> Хэцүү асуудлыг зөвлөх хүлээн авна</li>
           <li class="bg-slate-50 rounded-xl p-3 border border-slate-100"><span class="font-extrabold text-brand-700">4.</span> Агрономич нууцлалтай холбоосоор дүгнэлт өгнө</li>
@@ -126,7 +126,7 @@
     </section>
 
     <!-- ===================================================================== -->
-    <!-- 1. ХҮЛЭМЖИЙН ЭЗЭН                                                      -->
+    <!-- 1. ХҮЛЭМЖ ЭРХЛЭГЧ                                                      -->
     <!-- ===================================================================== -->
     <section id="view-owner" class="view hidden max-w-lg mx-auto space-y-5">
       <div class="card p-4 flex items-center justify-between">
@@ -310,7 +310,7 @@
         </div>
         <div class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-600 flex items-center gap-2">
           <i class="fa-solid fa-shield-halved text-brand-600 text-base"></i>
-          <span>Хувийн мэдээллийн хамгаалалт: <strong>эзний нэр, утас нууцлагдсан</strong></span>
+          <span>Хувийн мэдээллийн хамгаалалт: <strong>эрхлэгчийн нэр, утас нууцлагдсан</strong></span>
         </div>
       </div>
 
@@ -414,7 +414,7 @@
         </div>
         <div class="lg:col-span-5 card p-5">
           <h3 class="font-bold text-base text-slate-900 mb-1"><i class="fa-solid fa-bullhorn text-amber-600 mr-1.5"></i>Шуурхай анхааруулга түгээх</h3>
-          <p class="text-xs text-slate-500 mb-3">Илгээсэн анхааруулга бүх эзний дэлгэц дээр Push/SMS-ээр очно.</p>
+          <p class="text-xs text-slate-500 mb-3">Илгээсэн анхааруулга бүх эрхлэгчийн дэлгэц дээр Push/SMS-ээр очно.</p>
           <form onsubmit="App.sendAlert(event)" class="space-y-3">
             <div class="grid grid-cols-2 gap-3">
               <select id="alert-type" class="input">

@@ -122,7 +122,7 @@ const App = (() => {
   const SESSION_KEY = 'khh-session';
   const STAFF_CODE = '2026';
   const ROLES = {
-    owner: { title: 'Хүлэмжийн эзэн', name: 'Б. Доржсүрэн', sub: 'Хүлэмжийн эзний апп', icon: 'fa-user', color: 'bg-brand-600',
+    owner: { title: 'Хүлэмж эрхлэгч', name: 'Б. Доржсүрэн', sub: 'Хүлэмж эрхлэгчийн апп', icon: 'fa-user', color: 'bg-brand-600',
       routes: [['owner', 'Миний хүлэмж', 'fa-house'], ['learning', 'Сургалт', 'fa-graduation-cap'], ['chatbot', 'AI Чатбот', 'fa-robot']] },
     advisor: { title: 'Зөвлөх', name: 'Г. Сарантуяа', sub: 'Зөвлөхийн систем', icon: 'fa-headset', color: 'bg-sky-600',
       routes: [['advisor', 'Хүсэлтүүд', 'fa-inbox']] },
@@ -473,14 +473,14 @@ const App = (() => {
           ${req.status === 'new' ? `<button onclick="App.forwardToAgronomist(${req.id})" class="bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold px-3.5 py-2 rounded-xl text-xs flex items-center gap-1.5 transition"><i class="fa-solid fa-share"></i> Агрономичоос асуух</button>` : ''}
         </div>
         <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200/80 space-y-3">
-          <span class="text-xs font-bold uppercase text-slate-400 block">Эзний ирүүлсэн хүсэлт • ${timeAgo(req.createdAt)}</span>
+          <span class="text-xs font-bold uppercase text-slate-400 block">Эрхлэгчийн ирүүлсэн хүсэлт • ${timeAgo(req.createdAt)}</span>
           <p class="text-base text-slate-900 font-medium leading-relaxed">${esc(req.text)}</p>
           ${req.photoUrl ? `<img src="${req.photoUrl}" alt="Хүлэмжийн зураг" class="w-full max-h-60 object-cover rounded-xl border border-slate-200">` : ''}
           ${req.internalNote ? `<p class="text-xs text-slate-600"><i class="fa-solid fa-note-sticky text-amber-500 mr-1"></i><strong>Дотоод тэмдэглэл:</strong> ${esc(req.internalNote)}</p>` : ''}
         </div>
         ${req.expertOpinion ? `
           <div class="bg-purple-50 border border-purple-200 rounded-2xl p-4 space-y-1">
-            <div class="flex items-center justify-between gap-2 flex-wrap"><span class="text-xs font-extrabold text-purple-800"><i class="fa-solid fa-microscope mr-1"></i> Агрономич Др. Б. Энхтайваны дүгнэлт:</span><span class="text-[11px] text-purple-600 font-semibold">Эзэнд харагдахгүй</span></div>
+            <div class="flex items-center justify-between gap-2 flex-wrap"><span class="text-xs font-extrabold text-purple-800"><i class="fa-solid fa-microscope mr-1"></i> Агрономич Др. Б. Энхтайваны дүгнэлт:</span><span class="text-[11px] text-purple-600 font-semibold">Эрхлэгчид харагдахгүй</span></div>
             <p class="text-sm text-purple-950 font-medium">${nl2br(req.expertOpinion)}</p>
           </div>` : req.status === 'expert' ? `<div class="bg-amber-50 border border-amber-200 rounded-2xl p-3 text-xs font-semibold text-amber-800"><i class="fa-solid fa-hourglass-half mr-1"></i>Агрономичийн дүгнэлтийг хүлээж байна.</div>` : ''}
         ${sugg && req.status !== 'answered' ? `
@@ -490,11 +490,11 @@ const App = (() => {
             <p class="text-sky-950">${esc(sugg.a.action)}</p>
           </div>` : ''}
         <form onsubmit="App.sendFinalAdvice(event, ${req.id})" class="space-y-3 pt-1">
-          <label class="block text-xs font-extrabold text-slate-800" for="advisor-final-input">Эзэнд илгээх эцсийн зөвлөгөө (энгийн, ойлгомжтой хэлээр):</label>
-          <textarea id="advisor-final-input" rows="4" required placeholder="Хүлэмжийн эзэнд ойлгомжтой байдлаар зөвлөгөөгөө бичнэ үү..." class="w-full rounded-2xl border border-slate-300 p-3.5 text-sm font-medium focus:ring-2 focus:ring-brand-500 outline-none">${esc(req.finalAdvice || req.expertOpinion || '')}</textarea>
+          <label class="block text-xs font-extrabold text-slate-800" for="advisor-final-input">Эрхлэгчид илгээх эцсийн зөвлөгөө (энгийн, ойлгомжтой хэлээр):</label>
+          <textarea id="advisor-final-input" rows="4" required placeholder="Хүлэмж эрхлэгчид ойлгомжтой байдлаар зөвлөгөөгөө бичнэ үү..." class="w-full rounded-2xl border border-slate-300 p-3.5 text-sm font-medium focus:ring-2 focus:ring-brand-500 outline-none">${esc(req.finalAdvice || req.expertOpinion || '')}</textarea>
           <div class="flex items-center justify-between gap-3 flex-wrap">
             <span class="text-xs text-slate-500"><i class="fa-solid fa-bell mr-1 text-brand-600"></i>5 хоногийн дараа "Тусалсан уу?" гэж асууна</span>
-            <button type="submit" class="btn-primary px-6 py-3 text-sm"><i class="fa-solid fa-paper-plane mr-1.5"></i>${req.status === 'answered' ? 'Дахин илгээх' : 'Эзэнд илгээх'}</button>
+            <button type="submit" class="btn-primary px-6 py-3 text-sm"><i class="fa-solid fa-paper-plane mr-1.5"></i>${req.status === 'answered' ? 'Дахин илгээх' : 'Эрхлэгчид илгээх'}</button>
           </div>
         </form>
       </div>`;
@@ -733,7 +733,7 @@ const App = (() => {
     state.alerts.unshift({ id: Date.now(), type: $('alert-type').value, soum: $('alert-soum').value, text: $('alert-text').value.trim(), at: Date.now() });
     save(); $('alert-text').value = ''; renderAlertsLog();
     const n = $('alert-soum').value === 'Бүх сум' ? '1,842' : (SEED.soums.find(s => s.name === $('alert-soum').value) || {}).count;
-    toast(`Анхааруулга ${n} хүлэмжийн эзэнд илгээгдлээ.`, 'success');
+    toast(`Анхааруулга ${n} хүлэмж эрхлэгчид илгээгдлээ.`, 'success');
   }
   function exportCsv() {
     const head = ['Сум', 'Хүлэмж', 'Ашиглалт %', 'Зөвлөгөө', 'Ургац (тн)', 'Хариуцсан зөвлөх'];
