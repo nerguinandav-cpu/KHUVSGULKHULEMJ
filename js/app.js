@@ -4,7 +4,7 @@
 const App = (() => {
   const STORE_KEY = 'khh-state-v2';
   const OWNER_CODE = 'ХВ-0412';
-  const ROUTES = ['home', 'owner', 'advisor', 'agronomist', 'admin', 'learning', 'chatbot'];
+  const ROUTES = ['home', 'zovloh', 'agronomich', 'khyanalt', 'owner', 'advisor', 'agronomist', 'admin', 'learning', 'chatbot'];
 
   // ------------------------------------------------------------ STATE
   const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -131,6 +131,16 @@ const App = (() => {
     admin: { title: 'Аймгийн хяналт', name: 'ХХААГ', sub: 'Аймгийн хяналтын систем', icon: 'fa-chart-pie', color: 'bg-amber-500',
       routes: [['admin', 'Хяналт', 'fa-chart-pie']] }
   };
+  // Дүр бүр тусдаа нэвтрэх хаягтай: #home (эрхлэгч), #zovloh, #agronomich, #khyanalt
+  const PORTALS = { home: 'owner', zovloh: 'advisor', agronomich: 'agronomist', khyanalt: 'admin' };
+  const PORTAL_OF = { owner: 'home', advisor: 'zovloh', agronomist: 'agronomich', admin: 'khyanalt' };
+  const PORTAL_TEXT = {
+    owner: ['Хүлэмжийн зөвлөх үйлчилгээ', 'Утасны дугаараараа нэвтэрч зөвлөгөө авах, ургацаа бүртгэх, сургалтад хамрагдана уу.'],
+    advisor: ['Зөвлөхийн систем', 'Хүлэмж эрхлэгчдийн хүсэлтийг хүлээн авч хариулна.'],
+    agronomist: ['Агрономичийн систем', 'Зөвлөхөөс дамжуулсан асуудалд мэргэжлийн дүгнэлт өгч, мэдлэгийн сан бүрдүүлнэ.'],
+    admin: ['Аймгийн хяналтын систем', 'Сумдын үзүүлэлт, тайлан, анхааруулга түгээх.']
+  };
+  const roleOfRoute = (r) => Object.keys(ROLES).find(k => ROLES[k].routes.some(x => x[0] === r));
   function getSession() {
     try { const v = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); return v && ROLES[v.role] ? v : null; } catch (e) { return null; }
   }
@@ -152,9 +162,10 @@ const App = (() => {
     if (location.hash === '#' + target) route(); else location.hash = '#' + target;
   }
   function logout() {
+    const sess = getSession(), back = '#' + (sess ? PORTAL_OF[sess.role] : 'home');
     try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
     ui.pending = null;
-    if (location.hash === '#home') route(); else location.hash = '#home';
+    if (location.hash === back) route(); else location.hash = back;
     toast('Системээс гарлаа.', 'info');
   }
 
@@ -183,13 +194,17 @@ const App = (() => {
     const r = (location.hash.replace(/^#\/?/, '') || 'home').split('?')[0];
     const sess = getSession(), allowed = allowedRoutes(sess);
     if (!sess) {
-      if (r !== 'home' && ROUTES.includes(r)) ui.pending = r;
-      if (r !== 'home') { location.replace('#home'); return; }
+      if (!PORTALS[r]) {
+        const role = roleOfRoute(r);
+        if (role) ui.pending = r;
+        location.replace('#' + (role ? PORTAL_OF[role] : 'home')); return;
+      }
     } else if (!allowed.includes(r)) {
-      if (r !== 'home' && ROUTES.includes(r)) toast(`Энэ хэсэг "${ROLES[sess.role].title}" эрхэд хамаарахгүй.`, 'warning');
+      if (!PORTALS[r] && ROUTES.includes(r)) toast(`Энэ хэсэг "${ROLES[sess.role].title}" эрхэд хамаарахгүй.`, 'warning');
       location.replace('#' + allowed[0]); return;
     }
     ui.route = sess ? r : 'home';
+    if (!sess) ui.portal = PORTALS[r];
     renderChrome(sess);
     document.querySelectorAll('.view').forEach(v => v.classList.add('hidden'));
     $('view-' + ui.route).classList.remove('hidden');
@@ -229,7 +244,15 @@ const App = (() => {
   }
 
   // ------------------------------------------------------------ HOME
-  function renderHome() { /* Нэвтрэх хуудас статик */ }
+  function renderHome() {
+    const p = ui.portal || 'owner';
+    document.querySelectorAll('#view-home [data-portal]').forEach(f => f.classList.toggle('hidden', f.dataset.portal !== p));
+    $('home-title').textContent = PORTAL_TEXT[p][0];
+    $('home-lead').textContent = PORTAL_TEXT[p][1];
+    $('staff-hint').classList.toggle('hidden', p === 'owner');
+    $('home-howto').classList.toggle('hidden', p !== 'owner');
+    $('header-sub').textContent = p === 'owner' ? 'Зөвлөх үйлчилгээний PWA' : PORTAL_TEXT[p][0];
+  }
 
   // ------------------------------------------------------------ OWNER
   const ALERT_STYLE = {

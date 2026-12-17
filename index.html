@@ -72,16 +72,16 @@
         <div class="absolute right-24 -bottom-16 w-48 h-48 rounded-full bg-white/5"></div>
         <div class="relative max-w-2xl">
           <span class="inline-flex items-center gap-2 text-xs font-bold bg-white/15 px-3 py-1 rounded-full"><i class="fa-solid fa-location-dot"></i> Хөвсгөл аймаг • 24 сум</span>
-          <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight mt-4 leading-tight">Хүлэмжийн зөвлөх үйлчилгээний цогц систем</h1>
-          <p class="text-brand-100 mt-3 text-base sm:text-lg">Өөрийн дүрээ сонгоод нэвтэрнэ үү. Хэрэглэгч бүр зөвхөн өөрт хамаарах хэсгээ харна.</p>
+          <h1 id="home-title" class="text-3xl sm:text-4xl font-extrabold tracking-tight mt-4 leading-tight">Хүлэмжийн зөвлөх үйлчилгээ</h1>
+          <p id="home-lead" class="text-brand-100 mt-3 text-base sm:text-lg"></p>
         </div>
       </div>
 
-      <div>
+      <div class="max-w-md mx-auto w-full">
         <h2 class="text-xl font-extrabold text-slate-900 mb-1">Нэвтрэх</h2>
-        <p class="text-sm text-slate-500 mb-4">Туршилтын хувилбарт ажилтны нэвтрэх код: <strong class="text-slate-800">2026</strong></p>
-        <div class="grid sm:grid-cols-2 gap-4">
-          <form onsubmit="App.login(event, 'owner')" class="card p-5 border-2 border-brand-200 space-y-3">
+        <p id="staff-hint" class="text-sm text-slate-500 mb-4">Туршилтын хувилбарт нэвтрэх код: <strong class="text-slate-800">2026</strong></p>
+        <div class="space-y-4">
+          <form data-portal="owner" onsubmit="App.login(event, 'owner')" class="card p-5 border-2 border-brand-200 space-y-3">
             <div class="flex items-center gap-3"><span class="w-12 h-12 rounded-xl bg-brand-600 text-white flex items-center justify-center text-xl"><i class="fa-solid fa-user"></i></span>
               <div><h3 class="font-extrabold text-slate-900">Хүлэмж эрхлэгч</h3><p class="text-xs text-slate-500">Зөвлөгөө авах, ургац бүртгэх, сургалт, чатбот</p></div></div>
             <label class="block text-xs font-bold text-slate-700" for="login-owner">Утасны дугаар</label>
@@ -89,21 +89,21 @@
             <button class="btn-primary w-full py-3 text-sm"><i class="fa-solid fa-right-to-bracket mr-1"></i> Эрхлэгчээр нэвтрэх</button>
             <p class="text-[11px] text-slate-400 text-center">Эсвэл хүлэмжийн хаалган дээрх QR кодыг уншуулна</p>
           </form>
-          <form onsubmit="App.login(event, 'advisor')" class="card p-5 space-y-3">
+          <form data-portal="advisor" onsubmit="App.login(event, 'advisor')" class="card p-5 border-2 border-sky-200 space-y-3">
             <div class="flex items-center gap-3"><span class="w-12 h-12 rounded-xl bg-sky-600 text-white flex items-center justify-center text-xl"><i class="fa-solid fa-headset"></i></span>
               <div><h3 class="font-extrabold text-slate-900">Зөвлөх</h3><p class="text-xs text-slate-500">Хүсэлт хүлээн авах, хариулах, талбайн үзлэг</p></div></div>
             <label class="block text-xs font-bold text-slate-700" for="login-advisor">Нэвтрэх код</label>
             <input id="login-advisor" type="password" inputmode="numeric" placeholder="••••" class="input text-base" autocomplete="off">
             <button class="w-full py-3 text-sm font-bold rounded-xl bg-sky-600 hover:bg-sky-700 text-white shadow transition"><i class="fa-solid fa-right-to-bracket mr-1"></i> Зөвлөхөөр нэвтрэх</button>
           </form>
-          <form onsubmit="App.login(event, 'agronomist')" class="card p-5 space-y-3">
+          <form data-portal="agronomist" onsubmit="App.login(event, 'agronomist')" class="card p-5 border-2 border-purple-200 space-y-3">
             <div class="flex items-center gap-3"><span class="w-12 h-12 rounded-xl bg-purple-600 text-white flex items-center justify-center text-xl"><i class="fa-solid fa-microscope"></i></span>
               <div><h3 class="font-extrabold text-slate-900">Агрономич</h3><p class="text-xs text-slate-500">Мэргэжлийн дүгнэлт, мэдлэгийн сан</p></div></div>
             <label class="block text-xs font-bold text-slate-700" for="login-agronomist">Нэвтрэх код</label>
             <input id="login-agronomist" type="password" inputmode="numeric" placeholder="••••" class="input text-base" autocomplete="off">
             <button class="w-full py-3 text-sm font-bold rounded-xl bg-purple-600 hover:bg-purple-700 text-white shadow transition"><i class="fa-solid fa-right-to-bracket mr-1"></i> Агрономичоор нэвтрэх</button>
           </form>
-          <form onsubmit="App.login(event, 'admin')" class="card p-5 space-y-3">
+          <form data-portal="admin" onsubmit="App.login(event, 'admin')" class="card p-5 border-2 border-amber-200 space-y-3">
             <div class="flex items-center gap-3"><span class="w-12 h-12 rounded-xl bg-amber-500 text-white flex items-center justify-center text-xl"><i class="fa-solid fa-chart-pie"></i></span>
               <div><h3 class="font-extrabold text-slate-900">Аймгийн хяналт</h3><p class="text-xs text-slate-500">Сумдын үзүүлэлт, тайлан, анхааруулга түгээх</p></div></div>
             <label class="block text-xs font-bold text-slate-700" for="login-admin">Нэвтрэх код</label>
@@ -113,7 +113,7 @@
         </div>
       </div>
 
-      <div class="card p-5 sm:p-6">
+      <div id="home-howto" class="card p-5 sm:p-6">
         <h2 class="text-lg font-extrabold text-slate-900 mb-4">Зөвлөгөө хэрхэн явдаг вэ?</h2>
         <ol class="grid sm:grid-cols-5 gap-3 text-sm">
           <li class="bg-slate-50 rounded-xl p-3 border border-slate-100"><span class="font-extrabold text-brand-700">1.</span> Эрхлэгч зураг/дуугаар асуулт илгээнэ</li>
