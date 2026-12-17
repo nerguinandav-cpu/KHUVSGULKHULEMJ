@@ -1,6 +1,8 @@
 # Хөвсгөл Хүлэмж — Зөвлөх үйлчилгээний PWA (туршилтын хувилбар)
 
-Шууд үзэх: https://nerguinandav-cpu.github.io/KHUVSGULKHULEMJ/ (Netlify хаяг тохируулсны дараа шинэчилнэ)
+Шууд үзэх: **https://khuvsgul-hulemj.netlify.app** (нөөц хаяг: https://nerguinandav-cpu.github.io/KHUVSGULKHULEMJ/)
+
+`main` руу push хийх бүрт Netlify болон GitHub Pages автоматаар шинэчлэгдэнэ.
 
 Хөвсгөл аймгийн хүлэмжийн зөвлөх үйлчилгээний вэб апп: хүлэмжийн эзэн, зөвлөх, агрономич,
 аймгийн хяналтын самбар, цахим сургалт, мэдлэгийн сангаас хариулдаг чатбот. Гадны CDN-гүй,
