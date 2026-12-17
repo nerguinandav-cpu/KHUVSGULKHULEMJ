@@ -117,10 +117,80 @@ const App = (() => {
   window.addEventListener('online', () => { updateOfflineUi(); if (!isOffline()) flushQueue(); });
   window.addEventListener('offline', () => { updateOfflineUi(); toast('Интернэт тасарлаа. Офлайн горимд шилжлээ.', 'warning'); });
 
+  // ------------------------------------------------------------ ROLES & AUTH
+  // Туршилтын нэвтрэлт: зөвхөн интерфейсийг дүрээр салгана. Жинхэнэ хамгаалалтад сервер талын нэвтрэлт хэрэгтэй.
+  const SESSION_KEY = 'khh-session';
+  const STAFF_CODE = '2026';
+  const ROLES = {
+    owner: { title: 'Хүлэмжийн эзэн', name: 'Б. Доржсүрэн', sub: 'Хүлэмжийн эзний апп', icon: 'fa-user', color: 'bg-brand-600',
+      routes: [['owner', 'Миний хүлэмж', 'fa-house'], ['learning', 'Сургалт', 'fa-graduation-cap'], ['chatbot', 'AI Чатбот', 'fa-robot']] },
+    advisor: { title: 'Зөвлөх', name: 'Г. Сарантуяа', sub: 'Зөвлөхийн систем', icon: 'fa-headset', color: 'bg-sky-600',
+      routes: [['advisor', 'Хүсэлтүүд', 'fa-inbox']] },
+    agronomist: { title: 'Агрономич', name: 'Др. Б. Энхтайван', sub: 'Агрономичийн систем', icon: 'fa-microscope', color: 'bg-purple-600',
+      routes: [['agronomist', 'Самбар', 'fa-microscope']] },
+    admin: { title: 'Аймгийн хяналт', name: 'ХХААГ', sub: 'Аймгийн хяналтын систем', icon: 'fa-chart-pie', color: 'bg-amber-500',
+      routes: [['admin', 'Хяналт', 'fa-chart-pie']] }
+  };
+  function getSession() {
+    try { const v = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); return v && ROLES[v.role] ? v : null; } catch (e) { return null; }
+  }
+  const allowedRoutes = (sess) => sess ? ROLES[sess.role].routes.map(r => r[0]) : [];
+
+  function login(e, role) {
+    e.preventDefault();
+    const val = $('login-' + role).value.trim();
+    if (role === 'owner') {
+      if (val.replace(/\D/g, '').length < 8) { toast('8 оронтой утасны дугаараа оруулна уу.', 'error'); return; }
+    } else if (val !== STAFF_CODE) {
+      toast('Нэвтрэх код буруу байна.', 'error'); $('login-' + role).value = ''; return;
+    }
+    try { localStorage.setItem(SESSION_KEY, JSON.stringify({ role, at: Date.now() })); } catch (err) {}
+    $('login-' + role).value = role === 'owner' ? val : '';
+    const target = ui.pending && allowedRoutes({ role }).includes(ui.pending) ? ui.pending : ROLES[role].routes[0][0];
+    ui.pending = null;
+    toast(`${ROLES[role].title}: ${ROLES[role].name} нэвтэрлээ.`, 'success');
+    if (location.hash === '#' + target) route(); else location.hash = '#' + target;
+  }
+  function logout() {
+    try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+    ui.pending = null;
+    if (location.hash === '#home') route(); else location.hash = '#home';
+    toast('Системээс гарлаа.', 'info');
+  }
+
+  function renderChrome(sess) {
+    const R = sess && ROLES[sess.role];
+    $('header-sub').textContent = R ? R.sub : 'Зөвлөх үйлчилгээний PWA';
+    const chip = $('user-chip');
+    chip.classList.toggle('hidden', !R); chip.classList.toggle('flex', !!R);
+    if (R) {
+      $('user-avatar').className = `w-7 h-7 rounded-lg flex items-center justify-center text-xs text-white ${R.color}`;
+      $('user-avatar').innerHTML = `<i class="fa-solid ${R.icon}"></i>`;
+      $('user-name').textContent = R.name; $('user-role').textContent = R.title;
+    }
+    const routes = R ? R.routes : [];
+    const nav = $('main-nav');
+    nav.innerHTML = routes.map(([k, l, ic]) => `<a href="#${k}" data-route="${k}" class="nav-btn"><i class="fa-solid ${ic} mr-1"></i>${l}</a>`).join('');
+    nav.classList.toggle('hidden', routes.length < 2); nav.classList.toggle('flex', routes.length >= 2);
+    const bn = $('bottom-nav');
+    bn.innerHTML = routes.map(([k, l, ic]) => `<a href="#${k}" data-route="${k}" class="bnav-btn"><i class="fa-solid ${ic} text-base"></i>${l}</a>`).join('');
+    bn.classList.toggle('hidden', routes.length < 2); bn.classList.toggle('flex', routes.length >= 2);
+    document.querySelector('main').classList.toggle('pb-24', routes.length >= 2);
+  }
+
   // ------------------------------------------------------------ ROUTER
   function route() {
     const r = (location.hash.replace(/^#\/?/, '') || 'home').split('?')[0];
-    ui.route = ROUTES.includes(r) ? r : 'home';
+    const sess = getSession(), allowed = allowedRoutes(sess);
+    if (!sess) {
+      if (r !== 'home' && ROUTES.includes(r)) ui.pending = r;
+      if (r !== 'home') { location.replace('#home'); return; }
+    } else if (!allowed.includes(r)) {
+      if (r !== 'home' && ROUTES.includes(r)) toast(`Энэ хэсэг "${ROLES[sess.role].title}" эрхэд хамаарахгүй.`, 'warning');
+      location.replace('#' + allowed[0]); return;
+    }
+    ui.route = sess ? r : 'home';
+    renderChrome(sess);
     document.querySelectorAll('.view').forEach(v => v.classList.add('hidden'));
     $('view-' + ui.route).classList.remove('hidden');
     document.querySelectorAll('[data-route]').forEach(a => a.classList.toggle('active', a.dataset.route === ui.route));
@@ -159,22 +229,7 @@ const App = (() => {
   }
 
   // ------------------------------------------------------------ HOME
-  function renderHome() {
-    const open = state.requests.filter(r => r.status !== 'answered').length;
-    const done = Object.keys(state.learning.done).length;
-    const total = SEED.modules.reduce((s, m) => s + m.lessons.length, 0);
-    const stats = [
-      ['fa-warehouse', 'bg-brand-100 text-brand-700', '1,842', 'Бүртгэлтэй хүлэмж'],
-      ['fa-inbox', 'bg-red-100 text-red-700', open, 'Хариу хүлээж буй хүсэлт'],
-      ['fa-book-medical', 'bg-purple-100 text-purple-700', state.kb.length, 'Баталгаажсан мэдлэг'],
-      ['fa-graduation-cap', 'bg-emerald-100 text-emerald-700', `${Math.round(done / total * 100)}%`, 'Таны сургалтын ахиц']
-    ];
-    $('home-stats').innerHTML = stats.map(([ic, cl, v, l]) => `
-      <div class="card p-4 flex items-center gap-3">
-        <span class="w-10 h-10 rounded-xl ${cl} flex items-center justify-center shrink-0"><i class="fa-solid ${ic}"></i></span>
-        <div><span class="text-2xl font-extrabold text-slate-900 block leading-none">${v}</span><span class="text-xs text-slate-500">${l}</span></div>
-      </div>`).join('');
-  }
+  function renderHome() { /* Нэвтрэх хуудас статик */ }
 
   // ------------------------------------------------------------ OWNER
   const ALERT_STYLE = {
@@ -1002,6 +1057,7 @@ const App = (() => {
   function init() {
     $('chat-api-url').value = state.settings.apiUrl || '';
     window.addEventListener('hashchange', route);
+    window.addEventListener('storage', e => { if (e.key === SESSION_KEY) route(); });
     initPwa(); updateOfflineUi(); route();
     // Цаг тутам "x минутын өмнө" шинэчлэх
     setInterval(() => { if (!document.querySelector('.modal.flex') && ['owner', 'advisor'].includes(ui.route)) render(); }, 60000);
@@ -1009,7 +1065,7 @@ const App = (() => {
   document.addEventListener('DOMContentLoaded', init);
 
   return {
-    toast, openModal, closeModal, toggleOffline,
+    toast, openModal, closeModal, toggleOffline, login, logout,
     switchOwnerTab, rateAdvice, attachRequestPhoto, toggleVoiceRecord, submitNewAdviceRequest, addHarvest, deleteHarvest,
     filterAdvisor, selectAdvisorRequest, forwardToAgronomist, sendFinalAdvice, useKbSuggestion, openInspection, submitInspection,
     submitAgronomistOpinion, insertText, renderAgroKb, setKbCat, openKbEditor, saveKb, deleteKb,

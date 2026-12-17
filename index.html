@@ -26,11 +26,16 @@
         </div>
         <div>
           <span class="font-bold text-base sm:text-lg tracking-tight block leading-none">Хөвсгөл Хүлэмж</span>
-          <span class="text-[11px] text-slate-400 font-medium">Зөвлөх үйлчилгээний PWA</span>
+          <span class="text-[11px] text-slate-400 font-medium" id="header-sub">Зөвлөх үйлчилгээний PWA</span>
         </div>
       </a>
 
       <div class="flex items-center gap-2 order-2 lg:order-3">
+        <div id="user-chip" class="hidden items-center gap-2 bg-white/10 rounded-xl pl-1.5 pr-1 py-1">
+          <span id="user-avatar" class="w-7 h-7 rounded-lg flex items-center justify-center text-xs"><i class="fa-solid fa-user"></i></span>
+          <span class="hidden sm:block leading-tight"><span id="user-name" class="block text-xs font-bold"></span><span id="user-role" class="block text-[10px] text-slate-400"></span></span>
+          <button onclick="App.logout()" class="ml-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white/10 hover:bg-red-500/80 transition" title="Системээс гарах"><i class="fa-solid fa-right-from-bracket sm:mr-1"></i><span class="hidden sm:inline">Гарах</span></button>
+        </div>
         <button id="install-btn" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 transition">
           <i class="fa-solid fa-download"></i><span class="hidden sm:inline">Суулгах</span>
         </button>
@@ -40,15 +45,7 @@
         </button>
       </div>
 
-      <nav class="w-full lg:w-auto order-3 lg:order-2 flex items-center gap-1 bg-slate-800 p-1 rounded-xl overflow-x-auto" aria-label="Дэлгэцүүд">
-        <a href="#home" data-route="home" class="nav-btn"><i class="fa-solid fa-house mr-1"></i>Нүүр</a>
-        <a href="#owner" data-route="owner" class="nav-btn"><i class="fa-solid fa-user mr-1"></i>Эзэн</a>
-        <a href="#advisor" data-route="advisor" class="nav-btn"><i class="fa-solid fa-headset mr-1"></i>Зөвлөх</a>
-        <a href="#agronomist" data-route="agronomist" class="nav-btn"><i class="fa-solid fa-microscope mr-1"></i>Агрономич</a>
-        <a href="#admin" data-route="admin" class="nav-btn"><i class="fa-solid fa-chart-pie mr-1"></i>Хяналт</a>
-        <a href="#learning" data-route="learning" class="nav-btn"><i class="fa-solid fa-graduation-cap mr-1"></i>Сургалт</a>
-        <a href="#chatbot" data-route="chatbot" class="nav-btn"><i class="fa-solid fa-robot mr-1"></i>AI Чатбот</a>
-      </nav>
+      <nav id="main-nav" class="hidden w-full lg:w-auto order-3 lg:order-2 items-center gap-1 bg-slate-800 p-1 rounded-xl overflow-x-auto" aria-label="Цэс"></nav>
     </div>
 
     <div id="offline-banner" class="hidden bg-amber-500 text-slate-950 px-4 py-2 text-center text-xs sm:text-sm font-bold items-center justify-center gap-2 flex-wrap">
@@ -76,56 +73,43 @@
         <div class="relative max-w-2xl">
           <span class="inline-flex items-center gap-2 text-xs font-bold bg-white/15 px-3 py-1 rounded-full"><i class="fa-solid fa-location-dot"></i> Хөвсгөл аймаг • 24 сум</span>
           <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight mt-4 leading-tight">Хүлэмжийн зөвлөх үйлчилгээний цогц систем</h1>
-          <p class="text-brand-100 mt-3 text-base sm:text-lg">1800 хүлэмжийн эзэнд зөвлөх, агрономич, мэдлэгийн сан, AI чатботыг нэг дор холбосон, интернэтгүй үед ч ажилладаг вэб апп.</p>
-          <div class="flex flex-wrap gap-3 mt-6">
-            <a href="#owner" class="bg-white text-brand-800 font-extrabold px-5 py-3 rounded-xl shadow hover:bg-brand-50 transition"><i class="fa-solid fa-camera mr-1.5"></i> Зөвлөгөө авах</a>
-            <a href="#learning" class="bg-white/10 hover:bg-white/20 font-bold px-5 py-3 rounded-xl transition"><i class="fa-solid fa-graduation-cap mr-1.5"></i> Сургалт үзэх</a>
-          </div>
+          <p class="text-brand-100 mt-3 text-base sm:text-lg">Өөрийн дүрээ сонгоод нэвтэрнэ үү. Хэрэглэгч бүр зөвхөн өөрт хамаарах хэсгээ харна.</p>
         </div>
       </div>
 
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3" id="home-stats"></div>
-
       <div>
-        <h2 class="text-xl font-extrabold text-slate-900 mb-1">Системийн модулиуд ба хэрэглэгчийн дүрүүд</h2>
-        <p class="text-sm text-slate-500 mb-4">Дэлгэц бүр дээр дарж нээнэ үү. Бүх өгөгдөл энэ төхөөрөмж дээр хадгалагдана.</p>
-        <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          <a href="#owner" class="card p-5 hover:border-brand-400 hover:shadow-md transition group">
-            <div class="flex items-center justify-between"><span class="w-11 h-11 rounded-xl bg-brand-100 text-brand-700 flex items-center justify-center text-lg"><i class="fa-solid fa-user"></i></span><span class="text-[11px] font-bold text-slate-400">1 • Mobile</span></div>
-            <h3 class="font-extrabold text-slate-900 mt-3">Хүлэмжийн эзэн</h3>
-            <p class="text-sm text-slate-600 mt-1">Зураг, дуугаар асуулт илгээх, ургац бүртгэх, улирлын хуанли, анхааруулга.</p>
-            <span class="text-sm font-bold text-brand-700 mt-3 inline-block group-hover:translate-x-1 transition">Нээх →</span>
-          </a>
-          <a href="#advisor" class="card p-5 hover:border-brand-400 hover:shadow-md transition group">
-            <div class="flex items-center justify-between"><span class="w-11 h-11 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center text-lg"><i class="fa-solid fa-headset"></i></span><span class="text-[11px] font-bold text-slate-400">2 • Mobile/PWA</span></div>
-            <h3 class="font-extrabold text-slate-900 mt-3">Зөвлөхийн дэлгэц</h3>
-            <p class="text-sm text-slate-600 mt-1">Ирсэн хүсэлтүүд, агрономич руу дамжуулах, талбайн үзлэг (GPS, офлайн).</p>
-            <span class="text-sm font-bold text-brand-700 mt-3 inline-block group-hover:translate-x-1 transition">Нээх →</span>
-          </a>
-          <a href="#agronomist" class="card p-5 hover:border-brand-400 hover:shadow-md transition group">
-            <div class="flex items-center justify-between"><span class="w-11 h-11 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center text-lg"><i class="fa-solid fa-microscope"></i></span><span class="text-[11px] font-bold text-slate-400">3 • Tablet/Web</span></div>
-            <h3 class="font-extrabold text-slate-900 mt-3">Агрономичийн дэлгэц</h3>
-            <p class="text-sm text-slate-600 mt-1">Дамжуулсан асуудалд мэргэжлийн дүгнэлт, мэдлэгийн сан удирдах.</p>
-            <span class="text-sm font-bold text-brand-700 mt-3 inline-block group-hover:translate-x-1 transition">Нээх →</span>
-          </a>
-          <a href="#admin" class="card p-5 hover:border-brand-400 hover:shadow-md transition group">
-            <div class="flex items-center justify-between"><span class="w-11 h-11 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-lg"><i class="fa-solid fa-chart-pie"></i></span><span class="text-[11px] font-bold text-slate-400">4 • Web Desktop</span></div>
-            <h3 class="font-extrabold text-slate-900 mt-3">Админ & хяналтын самбар</h3>
-            <p class="text-sm text-slate-600 mt-1">Сумдын зураглал, үзүүлэлт, ургацын график, анхааруулга түгээх, тайлан.</p>
-            <span class="text-sm font-bold text-brand-700 mt-3 inline-block group-hover:translate-x-1 transition">Нээх →</span>
-          </a>
-          <a href="#learning" class="card p-5 hover:border-brand-400 hover:shadow-md transition group">
-            <div class="flex items-center justify-between"><span class="w-11 h-11 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-lg"><i class="fa-solid fa-graduation-cap"></i></span><span class="text-[11px] font-bold text-slate-400">5 • Mobile</span></div>
-            <h3 class="font-extrabold text-slate-900 mt-3">Цахим сургалт & мэдлэгийн сан</h3>
-            <p class="text-sm text-slate-600 mt-1">Модульчлагдсан хичээл, шалгалт, гэрчилгээ, офлайн татах.</p>
-            <span class="text-sm font-bold text-brand-700 mt-3 inline-block group-hover:translate-x-1 transition">Нээх →</span>
-          </a>
-          <a href="#chatbot" class="card p-5 hover:border-brand-400 hover:shadow-md transition group">
-            <div class="flex items-center justify-between"><span class="w-11 h-11 rounded-xl bg-slate-900 text-white flex items-center justify-center text-lg"><i class="fa-solid fa-robot"></i></span><span class="text-[11px] font-bold text-slate-400">6 • AI</span></div>
-            <h3 class="font-extrabold text-slate-900 mt-3">Мэргэжлийн чатбот</h3>
-            <p class="text-sm text-slate-600 mt-1">Баталгаажсан мэдлэгийн сангаас хариулж, зураг хүлээн авч, зөвлөх рүү шилжүүлнэ.</p>
-            <span class="text-sm font-bold text-brand-700 mt-3 inline-block group-hover:translate-x-1 transition">Нээх →</span>
-          </a>
+        <h2 class="text-xl font-extrabold text-slate-900 mb-1">Нэвтрэх</h2>
+        <p class="text-sm text-slate-500 mb-4">Туршилтын хувилбарт ажилтны нэвтрэх код: <strong class="text-slate-800">2026</strong></p>
+        <div class="grid sm:grid-cols-2 gap-4">
+          <form onsubmit="App.login(event, 'owner')" class="card p-5 border-2 border-brand-200 space-y-3">
+            <div class="flex items-center gap-3"><span class="w-12 h-12 rounded-xl bg-brand-600 text-white flex items-center justify-center text-xl"><i class="fa-solid fa-user"></i></span>
+              <div><h3 class="font-extrabold text-slate-900">Хүлэмжийн эзэн</h3><p class="text-xs text-slate-500">Зөвлөгөө авах, ургац бүртгэх, сургалт, чатбот</p></div></div>
+            <label class="block text-xs font-bold text-slate-700" for="login-owner">Утасны дугаар</label>
+            <input id="login-owner" type="tel" inputmode="numeric" value="99384512" class="input text-base" autocomplete="tel">
+            <button class="btn-primary w-full py-3 text-sm"><i class="fa-solid fa-right-to-bracket mr-1"></i> Эзнээр нэвтрэх</button>
+            <p class="text-[11px] text-slate-400 text-center">Эсвэл хүлэмжийн хаалган дээрх QR кодыг уншуулна</p>
+          </form>
+          <form onsubmit="App.login(event, 'advisor')" class="card p-5 space-y-3">
+            <div class="flex items-center gap-3"><span class="w-12 h-12 rounded-xl bg-sky-600 text-white flex items-center justify-center text-xl"><i class="fa-solid fa-headset"></i></span>
+              <div><h3 class="font-extrabold text-slate-900">Зөвлөх</h3><p class="text-xs text-slate-500">Хүсэлт хүлээн авах, хариулах, талбайн үзлэг</p></div></div>
+            <label class="block text-xs font-bold text-slate-700" for="login-advisor">Нэвтрэх код</label>
+            <input id="login-advisor" type="password" inputmode="numeric" placeholder="••••" class="input text-base" autocomplete="off">
+            <button class="w-full py-3 text-sm font-bold rounded-xl bg-sky-600 hover:bg-sky-700 text-white shadow transition"><i class="fa-solid fa-right-to-bracket mr-1"></i> Зөвлөхөөр нэвтрэх</button>
+          </form>
+          <form onsubmit="App.login(event, 'agronomist')" class="card p-5 space-y-3">
+            <div class="flex items-center gap-3"><span class="w-12 h-12 rounded-xl bg-purple-600 text-white flex items-center justify-center text-xl"><i class="fa-solid fa-microscope"></i></span>
+              <div><h3 class="font-extrabold text-slate-900">Агрономич</h3><p class="text-xs text-slate-500">Мэргэжлийн дүгнэлт, мэдлэгийн сан</p></div></div>
+            <label class="block text-xs font-bold text-slate-700" for="login-agronomist">Нэвтрэх код</label>
+            <input id="login-agronomist" type="password" inputmode="numeric" placeholder="••••" class="input text-base" autocomplete="off">
+            <button class="w-full py-3 text-sm font-bold rounded-xl bg-purple-600 hover:bg-purple-700 text-white shadow transition"><i class="fa-solid fa-right-to-bracket mr-1"></i> Агрономичоор нэвтрэх</button>
+          </form>
+          <form onsubmit="App.login(event, 'admin')" class="card p-5 space-y-3">
+            <div class="flex items-center gap-3"><span class="w-12 h-12 rounded-xl bg-amber-500 text-white flex items-center justify-center text-xl"><i class="fa-solid fa-chart-pie"></i></span>
+              <div><h3 class="font-extrabold text-slate-900">Аймгийн хяналт</h3><p class="text-xs text-slate-500">Сумдын үзүүлэлт, тайлан, анхааруулга түгээх</p></div></div>
+            <label class="block text-xs font-bold text-slate-700" for="login-admin">Нэвтрэх код</label>
+            <input id="login-admin" type="password" inputmode="numeric" placeholder="••••" class="input text-base" autocomplete="off">
+            <button class="w-full py-3 text-sm font-bold rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 shadow transition"><i class="fa-solid fa-right-to-bracket mr-1"></i> Хяналтаар нэвтрэх</button>
+          </form>
         </div>
       </div>
 
@@ -538,13 +522,7 @@
   </footer>
 
   <!-- Mobile bottom navigation -->
-  <nav class="sm:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 flex pb-[env(safe-area-inset-bottom)] no-print" aria-label="Доод цэс">
-    <a href="#home" data-route="home" class="bnav-btn"><i class="fa-solid fa-house text-base"></i>Нүүр</a>
-    <a href="#owner" data-route="owner" class="bnav-btn"><i class="fa-solid fa-user text-base"></i>Эзэн</a>
-    <a href="#learning" data-route="learning" class="bnav-btn"><i class="fa-solid fa-graduation-cap text-base"></i>Сургалт</a>
-    <a href="#chatbot" data-route="chatbot" class="bnav-btn"><i class="fa-solid fa-robot text-base"></i>Чатбот</a>
-    <a href="#advisor" data-route="advisor" class="bnav-btn"><i class="fa-solid fa-headset text-base"></i>Зөвлөх</a>
-  </nav>
+  <nav id="bottom-nav" class="hidden sm:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 pb-[env(safe-area-inset-bottom)] no-print" aria-label="Доод цэс"></nav>
 
   <!-- ============================ MODALS ============================ -->
   <div id="modal-ask-advice" class="modal fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-end sm:items-center justify-center p-0 sm:p-4">
