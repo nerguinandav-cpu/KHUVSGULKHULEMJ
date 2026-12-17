@@ -1,0 +1,15 @@
+# Netlify тохиргоо: build хийхгүй, repo-гийн үндсэн хавтсыг шууд нийтэлнэ.
+[build]
+  publish = "."
+  command = ""
+
+# Service worker болон manifest-ийг кэшлэхгүй — шинэ хувилбар шууд хүрнэ
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+[[headers]]
+  for = "/manifest.webmanifest"
+  [headers.values]
+    Content-Type = "application/manifest+json"
+    Cache-Control = "no-cache"
