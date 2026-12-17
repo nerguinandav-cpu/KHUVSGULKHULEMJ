@@ -1123,7 +1123,11 @@ const App = (() => {
       $('install-btn').classList.add('hidden');
     };
     if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-      navigator.serviceWorker.register('sw.js').catch(() => {});
+      // Шинэ хувилбар суухад хуудсыг нэг удаа автоматаар шинэчилнэ
+      const hadController = !!navigator.serviceWorker.controller;
+      let reloaded = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController && !reloaded) { reloaded = true; location.reload(); } });
+      navigator.serviceWorker.register('sw.js').then(r => r.update()).catch(() => {});
     }
   }
 
