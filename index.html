@@ -210,16 +210,16 @@
       </button>
 
       <div class="grid grid-cols-2 gap-3">
-        <button onclick="App.switchOwnerTab('harvest'); document.getElementById('owner-tabs').scrollIntoView({behavior:'smooth'})" class="tile">
+        <button onclick="App.switchOwnerTab('harvest'); document.getElementById('owner-tabs').scrollIntoView({behavior:'smooth'})" class="tile lg:hidden">
           <i class="fa-solid fa-basket-shopping text-xl text-brand-600"></i><span class="block font-extrabold mt-2 text-slate-900">Ургац бүртгэх</span><span class="text-xs text-slate-500">Хураасан, зарсан кг</span>
         </button>
-        <a href="#learning" class="tile">
+        <a href="#learning" class="tile lg:col-span-2">
           <i class="fa-solid fa-graduation-cap text-xl text-brand-600"></i><span class="block font-extrabold mt-2 text-slate-900">Сургалт үзэх</span><span class="text-xs text-slate-500" id="owner-learning-progress">0% дууссан</span>
         </a>
-        <a href="#chatbot" class="tile">
-          <i class="fa-solid fa-robot text-xl text-brand-600"></i><span class="block font-extrabold mt-2 text-slate-900">Шуурхай асуулт</span><span class="text-xs text-slate-500">Чатбот шууд хариулна</span>
+        <a href="#chatbot" class="tile lg:hidden">
+          <i class="fa-solid fa-robot text-xl text-brand-600"></i><span class="block font-extrabold mt-2 text-slate-900">Чатбот</span><span class="text-xs text-slate-500">Асуултад шууд хариулна</span>
         </a>
-        <button onclick="App.switchOwnerTab('calendar'); document.getElementById('owner-tabs').scrollIntoView({behavior:'smooth'})" class="tile">
+        <button onclick="App.switchOwnerTab('calendar'); document.getElementById('owner-tabs').scrollIntoView({behavior:'smooth'})" class="tile lg:hidden">
           <i class="fa-solid fa-calendar-days text-xl text-brand-600"></i><span class="block font-extrabold mt-2 text-slate-900">Ажлын хуанли</span><span class="text-xs text-slate-500">Одоо юу хийх вэ</span>
         </button>
       </div>
@@ -605,7 +605,7 @@
   </main>
 
   <footer class="hidden sm:block border-t border-slate-200 py-5 text-center text-xs text-slate-500 no-print">
-    © 2026 Хөвсгөл Хүлэмж • Хөвсгөл аймгийн Хүнс, хөдөө аж ахуйн газар • Офлайн ажиллагаатай PWA
+    © 2026 Хөвсгөл Хүлэмж • Хөвсгөл аймгийн Хүнс, хөдөө аж ахуйн газар • Интернэтгүй үед ч ажиллана
   </footer>
 
   <!-- Mobile bottom navigation -->

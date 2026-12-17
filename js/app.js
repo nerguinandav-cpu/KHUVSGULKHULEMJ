@@ -462,7 +462,7 @@ const App = (() => {
   }
   function renderOwnerRequests() {
     const reqs = state.requests;
-    $('owner-req-count').textContent = `Нийт ${reqs.length} хүсэлт`;
+    $('owner-req-count').textContent = reqs.length ? `Нийт ${reqs.length} хүсэлт` : '';
     $('owner-requests-list').innerHTML = reqs.length ? reqs.map(req => {
       const answered = req.status === 'answered';
       const badge = answered ? '<span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-brand-100 text-brand-800"><i class="fa-solid fa-check-circle mr-1"></i> Зөвлөгөө ирсэн</span>'
@@ -487,7 +487,12 @@ const App = (() => {
               </div>
             </div>` : ''}
         </div>`;
-    }).join('') : '<p class="text-sm text-slate-500 text-center py-6">Одоогоор хүсэлт алга.</p>';
+    }).join('') : `<div class="text-center py-10 px-4 border-2 border-dashed border-slate-200 rounded-2xl bg-white">
+        <span class="w-16 h-16 mx-auto rounded-full bg-brand-50 text-brand-600 flex items-center justify-center text-2xl"><i class="fa-solid fa-seedling"></i></span>
+        <p class="font-extrabold text-slate-900 mt-4">Та одоогоор асуулт илгээгээгүй байна</p>
+        <p class="text-sm text-slate-500 mt-1 max-w-sm mx-auto">Ургамлын өвчин, хортон, усалгаа, бордооны талаар асуухад зөвлөх таны хүсэлтийг хүлээн авч хариулна. Зураг хавсаргавал илүү оновчтой зөвлөгөө авна.</p>
+        <button onclick="App.openModal('modal-ask-advice')" class="mt-5 inline-flex items-center gap-2 bg-brand-600 hover:bg-brand-700 text-white font-bold px-5 py-3 rounded-xl transition"><i class="fa-solid fa-camera"></i> Эхний асуултаа илгээх</button>
+      </div>`;
   }
   function rateAdvice(id, ok) {
     const r = state.requests.find(x => x.id === id); if (!r) return;
