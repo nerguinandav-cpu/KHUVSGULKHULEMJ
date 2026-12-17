@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Хөвсгөл Хүлэмж — Зөвлөх үйлчилгээний цогц систем</title>
+  <meta name="claude:search" content="Хүлэмжийн зөвлөх үйлчилгээний вэб апп: эзэн зураг, дуугаар зөвлөгөө хүсэж ургацаа бүртгэнэ, зөвлөх ба агрономич хүсэлтэд хариулж мэдлэгийн сан бүрдүүлнэ. Аймгийн хяналтын самбар, цахим сургалт, тест, гэрчилгээ, мэдлэгийн сангаас хариулдаг чатботтой. Ногоон өнгөтэй, гар утсанд зориулсан PWA.">
+  <meta name="description" content="Хөвсгөл аймгийн 1800 хүлэмжийн зөвлөх үйлчилгээний PWA: хүлэмжийн эзэн, зөвлөх, агрономич, аймгийн хяналт, цахим сургалт, AI чатбот.">
+  <meta name="theme-color" content="#166534">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Хүлэмж">
+  <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/fa.css">
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased selection:bg-brand-200 selection:text-brand-900">
+
+  <!-- ============================ HEADER ============================ -->
+  <header class="bg-slate-900 text-white sticky top-0 z-40 shadow-md border-b border-slate-700 no-print">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <a href="#home" class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-brand-600 flex items-center justify-center text-white font-bold text-lg shadow-inner">
+          <i class="fa-solid fa-seedling"></i>
+        </div>
+        <div>
+          <span class="font-bold text-base sm:text-lg tracking-tight block leading-none">Хөвсгөл Хүлэмж</span>
+          <span class="text-[11px] text-slate-400 font-medium">Зөвлөх үйлчилгээний PWA</span>
+        </div>
+      </a>
+
+      <div class="flex items-center gap-2 order-2 lg:order-3">
+        <button id="install-btn" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 transition">
+          <i class="fa-solid fa-download"></i><span class="hidden sm:inline">Суулгах</span>
+        </button>
+        <button onclick="App.toggleOffline()" id="offline-toggle-btn" title="Офлайн горимыг турших" class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20 transition-all">
+          <span id="offline-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+          <span id="offline-label">Онлайн</span>
+        </button>
+      </div>
+
+      <nav class="w-full lg:w-auto order-3 lg:order-2 flex items-center gap-1 bg-slate-800 p-1 rounded-xl overflow-x-auto" aria-label="Дэлгэцүүд">
+        <a href="#home" data-route="home" class="nav-btn"><i class="fa-solid fa-house mr-1"></i>Нүүр</a>
+        <a href="#owner" data-route="owner" class="nav-btn"><i class="fa-solid fa-user mr-1"></i>Эзэн</a>
+        <a href="#advisor" data-route="advisor" class="nav-btn"><i class="fa-solid fa-headset mr-1"></i>Зөвлөх</a>
+        <a href="#agronomist" data-route="agronomist" class="nav-btn"><i class="fa-solid fa-microscope mr-1"></i>Агрономич</a>
+        <a href="#admin" data-route="admin" class="nav-btn"><i class="fa-solid fa-chart-pie mr-1"></i>Хяналт</a>
+        <a href="#learning" data-route="learning" class="nav-btn"><i class="fa-solid fa-graduation-cap mr-1"></i>Сургалт</a>
+        <a href="#chatbot" data-route="chatbot" class="nav-btn"><i class="fa-solid fa-robot mr-1"></i>AI Чатбот</a>
+      </nav>
+    </div>
+
+    <div id="offline-banner" class="hidden bg-amber-500 text-slate-950 px-4 py-2 text-center text-xs sm:text-sm font-bold items-center justify-center gap-2 flex-wrap">
+      <i class="fa-solid fa-plug-circle-xmark"></i>
+      <span>Интернэт тасарсан байна (Offline горим). Оруулсан мэдээлэл утсан дээр хадгалагдаж, сүлжээ ороход автоматаар илгээгдэнэ.</span>
+      <span id="offline-queue-badge" class="hidden bg-slate-900 text-white px-2 py-0.5 rounded-full text-xs">0 хүлээгдэж буй</span>
+    </div>
+  </header>
+
+  <div id="beta-banner" class="bg-sky-50 border-b border-sky-200 text-sky-900 text-xs sm:text-sm px-4 py-2 text-center no-print">
+    <i class="fa-solid fa-flask mr-1"></i><strong>Туршилтын хувилбар.</strong> Оруулсан мэдээлэл зөвхөн энэ төхөөрөмж дээр хадгалагдах бөгөөд жинхэнэ зөвлөх рүү илгээгдэхгүй. Бүх нэр, тоо жишээ өгөгдөл.
+  </div>
+
+  <div id="toast-container" class="fixed bottom-20 sm:bottom-5 right-0 sm:right-5 z-[60] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <main class="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 py-5 pb-24 sm:pb-8">
+
+    <!-- ===================================================================== -->
+    <!-- НҮҮР ХУУДАС                                                           -->
+    <!-- ===================================================================== -->
+    <section id="view-home" class="view hidden space-y-8">
+      <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-900 via-brand-800 to-brand-700 text-white p-6 sm:p-10">
+        <div class="absolute -right-10 -top-10 w-64 h-64 rounded-full bg-white/5"></div>
+        <div class="absolute right-24 -bottom-16 w-48 h-48 rounded-full bg-white/5"></div>
+        <div class="relative max-w-2xl">
+          <span class="inline-flex items-center gap-2 text-xs font-bold bg-white/15 px-3 py-1 rounded-full"><i class="fa-solid fa-location-dot"></i> Хөвсгөл аймаг • 24 сум</span>
+          <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight mt-4 leading-tight">Хүлэмжийн зөвлөх үйлчилгээний цогц систем</h1>
+          <p class="text-brand-100 mt-3 text-base sm:text-lg">1800 хүлэмжийн эзэнд зөвлөх, агрономич, мэдлэгийн сан, AI чатботыг нэг дор холбосон, интернэтгүй үед ч ажилладаг вэб апп.</p>
+          <div class="flex flex-wrap gap-3 mt-6">
+            <a href="#owner" class="bg-white text-brand-800 font-extrabold px-5 py-3 rounded-xl shadow hover:bg-brand-50 transition"><i class="fa-solid fa-camera mr-1.5"></i> Зөвлөгөө авах</a>
+            <a href="#learning" class="bg-white/10 hover:bg-white/20 font-bold px-5 py-3 rounded-xl transition"><i class="fa-solid fa-graduation-cap mr-1.5"></i> Сургалт үзэх</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3" id="home-stats"></div>
+
+      <div>
+        <h2 class="text-xl font-extrabold text-slate-900 mb-1">Системийн модулиуд ба хэрэглэгчийн дүрүүд</h2>
+        <p class="text-sm text-slate-500 mb-4">Дэлгэц бүр дээр дарж нээнэ үү. Бүх өгөгдөл энэ төхөөрөмж дээр хадгалагдана.</p>
+        <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <a href="#owner" class="card p-5 hover:border-brand-400 hover:shadow-md transition group">
+            <div class="flex items-center justify-between"><span class="w-11 h-11 rounded-xl bg-brand-100 text-brand-700 flex items-center justify-center text-lg"><i class="fa-solid fa-user"></i></span><span class="text-[11px] font-bold text-slate-400">1 • Mobile</span></div>
+            <h3 class="font-extrabold text-slate-900 mt-3">Хүлэмжийн эзэн</h3>
+            <p class="text-sm text-slate-600 mt-1">Зураг, дуугаар асуулт илгээх, ургац бүртгэх, улирлын хуанли, анхааруулга.</p>
+            <span class="text-sm font-bold text-brand-700 mt-3 inline-block group-hover:translate-x-1 transition">Нээх →</span>
+          </a>
+          <a href="#advisor" class="card p-5 hover:border-brand-400 hover:shadow-md transition group">
+            <div class="flex items-center justify-between"><span class="w-11 h-11 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center text-lg"><i class="fa-solid fa-headset"></i></span><span class="text-[11px] font-bold text-slate-400">2 • Mobile/PWA</span></div>
+            <h3 class="font-extrabold text-slate-900 mt-3">Зөвлөхийн дэлгэц</h3>
+            <p class="text-sm text-slate-600 mt-1">Ирсэн хүсэлтүүд, агрономич руу дамжуулах, талбайн үзлэг (GPS, офлайн).</p>
+            <span class="text-sm font-bold text-brand-700 mt-3 inline-block group-hover:translate-x-1 transition">Нээх →</span>
+          </a>
+          <a href="#agronomist" class="card p-5 hover:border-brand-400 hover:shadow-md transition group">
+            <div class="flex items-center justify-between"><span class="w-11 h-11 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center text-lg"><i class="fa-solid fa-microscope"></i></span><span class="text-[11px] font-bold text-slate-400">3 • Tablet/Web</span></div>
+            <h3 class="font-extrabold text-slate-900 mt-3">Агрономичийн дэлгэц</h3>
+            <p class="text-sm text-slate-600 mt-1">Дамжуулсан асуудалд мэргэжлийн дүгнэлт, мэдлэгийн сан удирдах.</p>
+            <span class="text-sm font-bold text-brand-700 mt-3 inline-block group-hover:translate-x-1 transition">Нээх →</span>
+          </a>
+          <a href="#admin" class="card p-5 hover:border-brand-400 hover:shadow-md transition group">
+            <div class="flex items-center justify-between"><span class="w-11 h-11 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-lg"><i class="fa-solid fa-chart-pie"></i></span><span class="text-[11px] font-bold text-slate-400">4 • Web Desktop</span></div>
+            <h3 class="font-extrabold text-slate-900 mt-3">Админ & хяналтын самбар</h3>
+            <p class="text-sm text-slate-600 mt-1">Сумдын зураглал, үзүүлэлт, ургацын график, анхааруулга түгээх, тайлан.</p>
+            <span class="text-sm font-bold text-brand-700 mt-3 inline-block group-hover:translate-x-1 transition">Нээх →</span>
+          </a>
+          <a href="#learning" class="card p-5 hover:border-brand-400 hover:shadow-md transition group">
+            <div class="flex items-center justify-between"><span class="w-11 h-11 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-lg"><i class="fa-solid fa-graduation-cap"></i></span><span class="text-[11px] font-bold text-slate-400">5 • Mobile</span></div>
+            <h3 class="font-extrabold text-slate-900 mt-3">Цахим сургалт & мэдлэгийн сан</h3>
+            <p class="text-sm text-slate-600 mt-1">Модульчлагдсан хичээл, шалгалт, гэрчилгээ, офлайн татах.</p>
+            <span class="text-sm font-bold text-brand-700 mt-3 inline-block group-hover:translate-x-1 transition">Нээх →</span>
+          </a>
+          <a href="#chatbot" class="card p-5 hover:border-brand-400 hover:shadow-md transition group">
+            <div class="flex items-center justify-between"><span class="w-11 h-11 rounded-xl bg-slate-900 text-white flex items-center justify-center text-lg"><i class="fa-solid fa-robot"></i></span><span class="text-[11px] font-bold text-slate-400">6 • AI</span></div>
+            <h3 class="font-extrabold text-slate-900 mt-3">Мэргэжлийн чатбот</h3>
+            <p class="text-sm text-slate-600 mt-1">Баталгаажсан мэдлэгийн сангаас хариулж, зураг хүлээн авч, зөвлөх рүү шилжүүлнэ.</p>
+            <span class="text-sm font-bold text-brand-700 mt-3 inline-block group-hover:translate-x-1 transition">Нээх →</span>
+          </a>
+        </div>
+      </div>
+
+      <div class="card p-5 sm:p-6">
+        <h2 class="text-lg font-extrabold text-slate-900 mb-4">Зөвлөгөө хэрхэн явдаг вэ?</h2>
+        <ol class="grid sm:grid-cols-5 gap-3 text-sm">
+          <li class="bg-slate-50 rounded-xl p-3 border border-slate-100"><span class="font-extrabold text-brand-700">1.</span> Эзэн зураг/дуугаар асуулт илгээнэ</li>
+          <li class="bg-slate-50 rounded-xl p-3 border border-slate-100"><span class="font-extrabold text-brand-700">2.</span> Чатбот мэдлэгийн сангаас шууд хариулна</li>
+          <li class="bg-slate-50 rounded-xl p-3 border border-slate-100"><span class="font-extrabold text-brand-700">3.</span> Хэцүү асуудлыг зөвлөх хүлээн авна</li>
+          <li class="bg-slate-50 rounded-xl p-3 border border-slate-100"><span class="font-extrabold text-brand-700">4.</span> Агрономич нууцлалтай холбоосоор дүгнэлт өгнө</li>
+          <li class="bg-slate-50 rounded-xl p-3 border border-slate-100"><span class="font-extrabold text-brand-700">5.</span> Дүгнэлт мэдлэгийн санд нэмэгдэж, чатбот сайжирна</li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- 1. ХҮЛЭМЖИЙН ЭЗЭН                                                      -->
+    <!-- ===================================================================== -->
+    <section id="view-owner" class="view hidden max-w-lg mx-auto space-y-5">
+      <div class="card p-4 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-2xl bg-brand-100 text-brand-700 flex items-center justify-center text-xl font-bold">БД</div>
+          <div>
+            <p class="text-xs text-slate-500 font-medium">Сайн байна уу,</p>
+            <div class="flex items-center gap-2">
+              <h2 class="font-bold text-lg text-slate-900">Б. Доржсүрэн</h2>
+              <span class="bg-brand-100 text-brand-800 text-xs font-bold px-2.5 py-0.5 rounded-full">Идэвхтэй</span>
+            </div>
+            <p class="text-xs text-slate-500"><i class="fa-solid fa-location-dot mr-1"></i>Мөрөн сум • Хүлэмж ХВ-0412</p>
+          </div>
+        </div>
+        <button onclick="App.openModal('modal-qr-login')" class="p-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex flex-col items-center gap-1 transition">
+          <i class="fa-solid fa-qrcode text-lg text-brand-700"></i><span>QR нэвтрэх</span>
+        </button>
+      </div>
+
+      <div id="owner-alert"></div>
+
+      <button onclick="App.openModal('modal-ask-advice')" class="w-full bg-gradient-to-r from-brand-700 to-brand-600 hover:from-brand-800 hover:to-brand-700 active:scale-[0.99] text-white rounded-2xl p-5 shadow-lg shadow-brand-600/25 flex items-center justify-between transition-all group">
+        <div class="flex items-center gap-4 text-left">
+          <div class="w-14 h-14 rounded-2xl bg-white/20 flex items-center justify-center text-2xl shrink-0 group-hover:scale-105 transition"><i class="fa-solid fa-camera"></i></div>
+          <div>
+            <span class="block text-xl font-extrabold tracking-tight">Зөвлөгөө авах</span>
+            <span class="block text-sm text-brand-100 font-medium mt-0.5">Зураг дарах, дуу бичих, асуулт илгээх</span>
+          </div>
+        </div>
+        <div class="w-10 h-10 rounded-full bg-white/15 flex items-center justify-center"><i class="fa-solid fa-chevron-right text-lg"></i></div>
+      </button>
+
+      <div class="grid grid-cols-2 gap-3">
+        <button onclick="App.switchOwnerTab('harvest'); document.getElementById('owner-tabs').scrollIntoView({behavior:'smooth'})" class="bg-brand-600 hover:bg-brand-700 text-white rounded-2xl p-4 text-left transition shadow-sm">
+          <i class="fa-solid fa-basket-shopping text-xl"></i><span class="block font-extrabold mt-2">Ургац бүртгэх</span><span class="text-xs text-brand-100">Хураасан, борлуулсан кг</span>
+        </button>
+        <a href="#learning" class="bg-brand-600 hover:bg-brand-700 text-white rounded-2xl p-4 text-left transition shadow-sm">
+          <i class="fa-solid fa-graduation-cap text-xl"></i><span class="block font-extrabold mt-2">Сургалт үзэх</span><span class="text-xs text-brand-100" id="owner-learning-progress">0% дууссан</span>
+        </a>
+        <a href="#chatbot" class="bg-brand-600 hover:bg-brand-700 text-white rounded-2xl p-4 text-left transition shadow-sm">
+          <i class="fa-solid fa-comments text-xl"></i><span class="block font-extrabold mt-2">Агро-Зөвлөх</span><span class="text-xs text-brand-100">AI чатбот, 24/7</span>
+        </a>
+        <button onclick="App.openModal('modal-qr-login')" class="bg-brand-600 hover:bg-brand-700 text-white rounded-2xl p-4 text-left transition shadow-sm">
+          <i class="fa-solid fa-qrcode text-xl"></i><span class="block font-extrabold mt-2">QR унших</span><span class="text-xs text-brand-100">Хүлэмжийн наалт</span>
+        </button>
+      </div>
+
+      <div class="card p-5">
+        <div class="flex items-center justify-between mb-3">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Миний хүлэмж</span>
+          <span class="text-xs font-semibold text-brand-700 bg-brand-50 px-2.5 py-1 rounded-lg border border-brand-200"><i class="fa-solid fa-user-check mr-1"></i> Зөвлөх: Г. Сарантуяа</span>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-100"><span class="text-xs text-slate-500 block">Хүлэмжийн код</span><span class="text-lg font-extrabold text-slate-900">ХВ-0412</span></div>
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-100"><span class="text-xs text-slate-500 block">Байршил</span><span class="text-lg font-bold text-slate-900">Мөрөн, 4-р баг</span></div>
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-100"><span class="text-xs text-slate-500 block">Хэмжээ / Төрөл</span><span class="text-base font-bold text-slate-900">6x12м (Нийлэг)</span></div>
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-100"><span class="text-xs text-slate-500 block">Одоогийн таримал</span><span class="text-base font-bold text-brand-700">Өргөст хэмх, Лооль</span></div>
+        </div>
+      </div>
+
+      <div id="owner-tabs" class="grid grid-cols-3 gap-1.5 bg-slate-200/70 p-1.5 rounded-2xl scroll-mt-28">
+        <button onclick="App.switchOwnerTab('history')" data-otab="history" class="owner-tab py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition"><i class="fa-solid fa-clock-rotate-left mr-1"></i> Түүх</button>
+        <button onclick="App.switchOwnerTab('harvest')" data-otab="harvest" class="owner-tab py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition"><i class="fa-solid fa-basket-shopping mr-1"></i> Ургац</button>
+        <button onclick="App.switchOwnerTab('calendar')" data-otab="calendar" class="owner-tab py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition"><i class="fa-solid fa-calendar-days mr-1"></i> Хуанли</button>
+      </div>
+
+      <div id="owner-content-history" class="owner-panel space-y-3">
+        <div class="flex items-center justify-between px-1">
+          <h3 class="font-bold text-base text-slate-800">Миний зөвлөгөөний түүх</h3>
+          <span class="text-xs text-slate-500 font-medium" id="owner-req-count"></span>
+        </div>
+        <div id="owner-requests-list" class="space-y-3"></div>
+      </div>
+
+      <div id="owner-content-harvest" class="owner-panel hidden space-y-4">
+        <div class="card p-4">
+          <h3 class="font-bold text-base text-slate-900 mb-3 flex items-center gap-2"><i class="fa-solid fa-plus-circle text-brand-600"></i> Шинэ ургац бүртгэх</h3>
+          <form onsubmit="App.addHarvest(event)" class="space-y-3">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1" for="harvest-crop">Таримал</label>
+                <select id="harvest-crop" class="input">
+                  <option>Өргөст хэмх</option><option>Улаан лооль</option><option>Чинжүү</option><option>Навчит ногоо</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1" for="harvest-date">Огноо</label>
+                <input type="date" id="harvest-date" class="input">
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1" for="harvest-kg">Хураасан (кг)</label>
+                <input type="number" id="harvest-kg" placeholder="Жишээ: 25" required min="1" step="0.1" class="input text-base font-bold">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1" for="harvest-sold">Борлуулсан (кг)</label>
+                <input type="number" id="harvest-sold" placeholder="Жишээ: 20" required min="0" step="0.1" class="input text-base font-bold">
+              </div>
+            </div>
+            <button type="submit" class="btn-primary w-full py-3 text-sm">Бүртгэл хадгалах</button>
+          </form>
+        </div>
+        <div class="card p-4">
+          <div class="flex items-center justify-between mb-3">
+            <h4 class="font-bold text-sm text-slate-800">Хураасан ургацын жагсаалт</h4>
+            <span id="total-harvest-badge" class="text-xs font-bold bg-brand-100 text-brand-800 px-2.5 py-1 rounded-full"></span>
+          </div>
+          <div id="harvest-chart" class="mb-3"></div>
+          <div id="harvest-list" class="divide-y divide-slate-100"></div>
+        </div>
+      </div>
+
+      <div id="owner-content-calendar" class="owner-panel hidden">
+        <div class="card p-4">
+          <h3 class="font-bold text-base text-slate-900 mb-1">Улирлын арчилгааны хуанли</h3>
+          <p class="text-xs text-slate-500 mb-4">Хөвсгөл аймгийн уур амьсгалд тохируулсан агрономичийн зөвлөмж</p>
+          <div class="space-y-3" id="calendar-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- 2. ЗӨВЛӨХ                                                              -->
+    <!-- ===================================================================== -->
+    <section id="view-advisor" class="view hidden space-y-5">
+      <div class="card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-2xl bg-sky-100 text-sky-700 flex items-center justify-center text-lg font-bold">ГС</div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="bg-brand-100 text-brand-800 text-xs font-bold px-2.5 py-1 rounded-lg">Зөвлөхийн самбар</span>
+              <span class="text-xs text-slate-500 font-medium">Хариуцсан бүс: Мөрөн, Түнэл (145 хүлэмж)</span>
+            </div>
+            <h2 class="text-xl font-extrabold text-slate-900 mt-1">Сайн байна уу, Г. Сарантуяа</h2>
+          </div>
+        </div>
+        <button onclick="App.openInspection()" class="bg-earth-600 hover:bg-earth-800 text-white font-bold px-4 py-2.5 rounded-xl text-sm shadow-sm flex items-center justify-center gap-2 transition">
+          <i class="fa-solid fa-qrcode"></i><span>Талбайн үзлэг бүртгэх</span>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3" id="advisor-kpis"></div>
+
+      <div class="flex flex-wrap items-center justify-between gap-3 card p-3">
+        <div class="flex flex-wrap items-center gap-1.5" id="advisor-filters"></div>
+        <div class="flex items-center gap-2 text-xs font-semibold text-slate-500 px-2 flex-wrap">
+          <span>Суваг:</span>
+          <span class="bg-slate-100 px-2 py-1 rounded-md text-slate-700"><i class="fa-solid fa-mobile-screen mr-1"></i>Апп</span>
+          <span class="bg-sky-50 px-2 py-1 rounded-md text-sky-700"><i class="fa-brands fa-telegram mr-1"></i>Telegram</span>
+          <span class="bg-emerald-50 px-2 py-1 rounded-md text-emerald-700"><i class="fa-solid fa-phone mr-1"></i>Утас</span>
+          <span class="bg-violet-50 px-2 py-1 rounded-md text-violet-700"><i class="fa-solid fa-robot mr-1"></i>Чатбот</span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-5 space-y-3" id="advisor-requests-list"></div>
+        <div class="lg:col-span-7 card p-5 self-start lg:sticky lg:top-32" id="advisor-detail-panel"></div>
+      </div>
+
+      <div class="card p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="font-bold text-base text-slate-900"><i class="fa-solid fa-clipboard-check text-earth-600 mr-1.5"></i>Талбайн үзлэгийн бүртгэл</h3>
+          <span class="text-xs text-slate-500" id="insp-count"></span>
+        </div>
+        <div id="inspections-list" class="divide-y divide-slate-100"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- 3. АГРОНОМИЧ                                                           -->
+    <!-- ===================================================================== -->
+    <section id="view-agronomist" class="view hidden space-y-5">
+      <div class="card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="bg-purple-100 text-purple-800 text-xs font-bold px-2.5 py-1 rounded-lg">Агрономичийн самбар</span>
+            <span class="text-xs text-slate-500 font-medium">Чиглэл: Хөрс, ургамал хамгаалал</span>
+          </div>
+          <h2 class="text-xl font-extrabold text-slate-900 mt-1">Др. Б. Энхтайван</h2>
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-600 flex items-center gap-2">
+          <i class="fa-solid fa-shield-halved text-brand-600 text-base"></i>
+          <span>Хувийн мэдээллийн хамгаалалт: <strong>эзний нэр, утас нууцлагдсан</strong></span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-7 space-y-4">
+          <h3 class="font-bold text-base text-slate-800 flex items-center gap-2"><i class="fa-solid fa-share-nodes text-amber-600"></i> Зөвлөхөөс дамжуулсан асуудлууд <span id="agro-case-count" class="text-xs bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full"></span></h3>
+          <div id="agro-cases" class="space-y-4"></div>
+        </div>
+
+        <div class="lg:col-span-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-base text-slate-800 flex items-center gap-2"><i class="fa-solid fa-book-medical text-brand-600"></i> Мэдлэгийн сан</h3>
+            <button onclick="App.openKbEditor()" class="btn-primary text-xs px-3 py-2"><i class="fa-solid fa-plus mr-1"></i>Шинэ нийтлэл</button>
+          </div>
+          <div class="card p-4 space-y-3">
+            <div class="relative">
+              <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+              <input id="agro-kb-search" oninput="App.renderAgroKb()" placeholder="Мэдлэгийн сангаас хайх..." class="input pl-9 font-medium">
+            </div>
+            <div class="flex flex-wrap gap-1.5" id="agro-kb-cats"></div>
+            <div id="agro-kb-list" class="space-y-2.5 max-h-[620px] overflow-y-auto pr-1"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- 4. АДМИН & ХЯНАЛТЫН САМБАР                                             -->
+    <!-- ===================================================================== -->
+    <section id="view-admin" class="view hidden space-y-6">
+      <div class="card p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <span class="text-xs font-extrabold uppercase tracking-wider text-brand-700 bg-brand-50 px-2.5 py-1 rounded-lg">Хөвсгөл аймгийн ХХААГ</span>
+          <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1.5">Хүлэмжийн аж ахуйн нэгдсэн хяналт</h2>
+          <p class="text-sm text-slate-500">2026–2027 оны тариалалтын улирлын тайлан</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button onclick="App.exportCsv()" class="bg-emerald-700 hover:bg-emerald-800 text-white font-bold px-4 py-2.5 rounded-xl text-sm shadow-sm flex items-center gap-2 transition"><i class="fa-solid fa-file-excel"></i><span>Excel (CSV)</span></button>
+          <button onclick="window.print()" class="bg-slate-800 hover:bg-slate-900 text-white font-bold px-4 py-2.5 rounded-xl text-sm shadow-sm flex items-center gap-2 transition"><i class="fa-solid fa-file-pdf"></i><span>PDF / Хэвлэх</span></button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="admin-kpis"></div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-5 card p-5 flex flex-col">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="font-bold text-base text-slate-900">Хүлэмжийн зураглал</h3>
+            <span class="text-xs bg-slate-100 px-2.5 py-1 rounded-lg font-semibold text-slate-600">GPS байршил</span>
+          </div>
+          <div class="relative flex-1 min-h-[300px] bg-slate-100 rounded-xl border border-slate-200 overflow-hidden flex flex-col">
+            <svg viewBox="0 0 400 300" class="w-full flex-1" id="admin-map" role="img" aria-label="Хөвсгөл аймгийн сумдын хүлэмжийн зураглал"></svg>
+            <div class="m-3 bg-white/95 p-3 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between text-xs gap-2">
+              <div>
+                <span class="font-extrabold text-slate-900 block text-sm" id="map-soum-name">Мөрөн сум</span>
+                <span class="text-slate-500">Цэг дээр дарж сумын мэдээлэл харна уу</span>
+              </div>
+              <div class="text-right">
+                <span class="block font-bold text-brand-700" id="map-soum-stats"></span>
+                <span class="text-slate-600 font-semibold" id="map-soum-harvest"></span>
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center justify-center gap-4 mt-3 text-xs font-semibold text-slate-600 flex-wrap">
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-brand-600"></span> Хэвийн (92%+)</span>
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Анхаарах</span>
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-red-500"></span> Зөвлөгөө ихтэй</span>
+          </div>
+        </div>
+
+        <div class="lg:col-span-7 card p-5 overflow-hidden flex flex-col">
+          <div class="flex items-center justify-between mb-4 gap-2 flex-wrap">
+            <h3 class="font-bold text-base text-slate-900">Сум тус бүрийн үзүүлэлт</h3>
+            <span class="text-xs font-semibold text-slate-500">Багана дээр дарж эрэмбэлнэ</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-200 text-xs font-bold text-slate-500 uppercase" id="soum-thead">
+                  <th class="py-3 px-2 cursor-pointer hover:text-slate-900" data-sort="name">Сум</th>
+                  <th class="py-3 px-2 cursor-pointer hover:text-slate-900" data-sort="count">Хүлэмж</th>
+                  <th class="py-3 px-2 cursor-pointer hover:text-slate-900" data-sort="usage">Ашиглалт</th>
+                  <th class="py-3 px-2 cursor-pointer hover:text-slate-900" data-sort="advice">Зөвлөгөө</th>
+                  <th class="py-3 px-2 cursor-pointer hover:text-slate-900" data-sort="harvest">Ургац</th>
+                  <th class="py-3 px-2">Зөвлөх</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 text-sm" id="soum-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-7 card p-5">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="font-bold text-base text-slate-900">Сар бүрийн ургац (тонн)</h3>
+            <span class="text-xs text-slate-500">2026 он</span>
+          </div>
+          <div id="admin-chart"></div>
+        </div>
+        <div class="lg:col-span-5 card p-5">
+          <h3 class="font-bold text-base text-slate-900 mb-1"><i class="fa-solid fa-bullhorn text-amber-600 mr-1.5"></i>Шуурхай анхааруулга түгээх</h3>
+          <p class="text-xs text-slate-500 mb-3">Илгээсэн анхааруулга бүх эзний дэлгэц дээр Push/SMS-ээр очно.</p>
+          <form onsubmit="App.sendAlert(event)" class="space-y-3">
+            <div class="grid grid-cols-2 gap-3">
+              <select id="alert-type" class="input">
+                <option value="frost">Хүйтрэлт</option><option value="wind">Шуурга, салхи</option><option value="pest">Хортон шавж</option><option value="info">Мэдээлэл</option>
+              </select>
+              <select id="alert-soum" class="input">
+                <option>Бүх сум</option><option>Мөрөн</option><option>Тариалан</option><option>Түнэл</option><option>Их-Уул</option><option>Хатгал</option><option>Цэцэрлэг</option>
+              </select>
+            </div>
+            <textarea id="alert-text" rows="3" required class="input font-medium" placeholder="Жишээ: Маргааш шөнө -4°C хүйтэрнэ. Хүлэмжээ давхар хучина уу."></textarea>
+            <button class="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold py-3 rounded-xl text-sm transition"><i class="fa-solid fa-paper-plane mr-1"></i> Анхааруулга илгээх</button>
+          </form>
+          <div id="alerts-log" class="mt-4 space-y-2"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- 5. ЦАХИМ СУРГАЛТ & МЭДЛЭГИЙН САН                                       -->
+    <!-- ===================================================================== -->
+    <section id="view-learning" class="view hidden max-w-3xl mx-auto space-y-5">
+      <div class="card p-5">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-xl"><i class="fa-solid fa-graduation-cap"></i></div>
+            <div>
+              <h2 class="text-xl font-extrabold text-slate-900">Цахим сургалт</h2>
+              <p class="text-xs text-slate-500" id="learning-sub"></p>
+            </div>
+          </div>
+          <label class="flex items-center gap-2 cursor-pointer select-none text-xs font-bold text-slate-700">
+            <span><i class="fa-solid fa-cloud-arrow-down mr-1 text-brand-600"></i>Офлайн татах</span>
+            <input type="checkbox" id="learning-offline" class="sr-only peer" onchange="App.toggleLearningOffline(this.checked)">
+            <span class="w-10 h-6 rounded-full bg-slate-300 peer-checked:bg-brand-600 relative transition after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-5 after:h-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-4"></span>
+          </label>
+        </div>
+        <div class="mt-4">
+          <div class="flex items-center justify-between text-xs font-bold text-slate-600 mb-1"><span>Нийт ахиц</span><span id="learning-pct">0%</span></div>
+          <div class="h-2.5 bg-slate-100 rounded-full overflow-hidden"><div id="learning-bar" class="h-full bg-brand-600 rounded-full transition-all" style="width:0%"></div></div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-1.5 bg-slate-200/70 p-1.5 rounded-2xl">
+        <button onclick="App.switchLearnTab('modules')" data-ltab="modules" class="learn-tab py-2.5 rounded-xl text-xs sm:text-sm font-bold transition"><i class="fa-solid fa-layer-group mr-1"></i>Модулиуд</button>
+        <button onclick="App.switchLearnTab('kb')" data-ltab="kb" class="learn-tab py-2.5 rounded-xl text-xs sm:text-sm font-bold transition"><i class="fa-solid fa-book-open mr-1"></i>Мэдлэгийн сан</button>
+        <button onclick="App.switchLearnTab('cert')" data-ltab="cert" class="learn-tab py-2.5 rounded-xl text-xs sm:text-sm font-bold transition"><i class="fa-solid fa-award mr-1"></i>Тест & Гэрчилгээ</button>
+      </div>
+
+      <div id="learn-panel-modules" class="learn-panel space-y-3"></div>
+
+      <div id="learn-panel-kb" class="learn-panel hidden space-y-3">
+        <div class="relative">
+          <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+          <input id="learn-kb-search" oninput="App.renderLearnKb()" placeholder="Жишээ: навч шарлах, хүйтрэлт, хачиг..." class="input pl-9 font-medium">
+        </div>
+        <div id="learn-kb-list" class="space-y-3"></div>
+      </div>
+
+      <div id="learn-panel-cert" class="learn-panel hidden space-y-3"></div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- 6. МЭРГЭЖЛИЙН ЧАТБОТ                                                   -->
+    <!-- ===================================================================== -->
+    <section id="view-chatbot" class="view hidden max-w-3xl mx-auto">
+      <div class="card overflow-hidden flex flex-col h-[calc(100vh-11rem)] sm:h-[calc(100vh-9.5rem)] min-h-[480px]">
+        <div class="bg-brand-800 text-white p-3.5 flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <div class="w-10 h-10 rounded-xl bg-brand-600 flex items-center justify-center"><i class="fa-solid fa-robot"></i></div>
+            <div>
+              <h4 class="font-bold text-sm">Агро-Зөвлөх Чатбот</h4>
+              <span class="text-[11px] text-brand-200 block">Claude AI • Баталгаажсан мэдлэгийн сангаас хариулна</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button onclick="App.openModal('modal-chat-settings')" class="w-9 h-9 rounded-lg bg-white/10 hover:bg-white/20" title="Тохиргоо"><i class="fa-solid fa-gear"></i></button>
+            <button onclick="App.clearChat()" class="w-9 h-9 rounded-lg bg-white/10 hover:bg-white/20" title="Чат цэвэрлэх"><i class="fa-solid fa-rotate-left"></i></button>
+          </div>
+        </div>
+
+        <div id="chatbot-messages" class="flex-1 p-3.5 overflow-y-auto space-y-3 bg-slate-50"></div>
+
+        <div id="chat-photo-preview" class="hidden px-3 pt-2 bg-white border-t border-slate-200">
+          <div class="relative inline-block">
+            <img id="chat-photo-img" alt="Хавсаргасан зураг" class="h-20 rounded-lg border border-slate-200 object-cover">
+            <button onclick="App.removeChatPhoto()" class="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-slate-900 text-white text-xs"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+        </div>
+
+        <form onsubmit="App.handleChatSubmit(event)" class="p-3 bg-white border-t border-slate-200 flex items-center gap-2">
+          <label class="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center shrink-0 cursor-pointer" title="Зураг хавсаргах">
+            <i class="fa-solid fa-camera"></i>
+            <input type="file" accept="image/*" capture="environment" class="hidden" onchange="App.attachChatPhoto(this)">
+          </label>
+          <input type="text" id="chat-input" autocomplete="off" placeholder="Асуултаа энд бичнэ үү..." class="flex-1 min-w-0 bg-slate-100 rounded-xl px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-500">
+          <button type="button" id="chat-mic" onclick="App.chatVoice()" class="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center shrink-0" title="Дуугаар асуух"><i class="fa-solid fa-microphone"></i></button>
+          <button type="submit" class="w-10 h-10 rounded-xl bg-brand-600 hover:bg-brand-700 text-white flex items-center justify-center shrink-0 transition" title="Илгээх"><i class="fa-solid fa-paper-plane"></i></button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <footer class="hidden sm:block border-t border-slate-200 py-5 text-center text-xs text-slate-500 no-print">
+    © 2026 Хөвсгөл Хүлэмж • Хөвсгөл аймгийн Хүнс, хөдөө аж ахуйн газар • Офлайн ажиллагаатай PWA
+  </footer>
+
+  <!-- Mobile bottom navigation -->
+  <nav class="sm:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 flex pb-[env(safe-area-inset-bottom)] no-print" aria-label="Доод цэс">
+    <a href="#home" data-route="home" class="bnav-btn"><i class="fa-solid fa-house text-base"></i>Нүүр</a>
+    <a href="#owner" data-route="owner" class="bnav-btn"><i class="fa-solid fa-user text-base"></i>Эзэн</a>
+    <a href="#learning" data-route="learning" class="bnav-btn"><i class="fa-solid fa-graduation-cap text-base"></i>Сургалт</a>
+    <a href="#chatbot" data-route="chatbot" class="bnav-btn"><i class="fa-solid fa-robot text-base"></i>Чатбот</a>
+    <a href="#advisor" data-route="advisor" class="bnav-btn"><i class="fa-solid fa-headset text-base"></i>Зөвлөх</a>
+  </nav>
+
+  <!-- ============================ MODALS ============================ -->
+  <div id="modal-ask-advice" class="modal fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white rounded-t-3xl sm:rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 fade-in max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="text-xl font-extrabold text-slate-900">Зөвлөгөө авах хүсэлт</h3>
+        <button onclick="App.closeModal('modal-ask-advice')" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600" aria-label="Хаах"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form onsubmit="App.submitNewAdviceRequest(event)" class="space-y-4">
+        <div>
+          <span class="block text-xs font-bold text-slate-700 mb-1.5">Асуудлын төрөл сонгох</span>
+          <div class="grid grid-cols-3 gap-2">
+            <label class="cursor-pointer"><input type="radio" name="req-cat" value="Өвчин, хортон" checked class="peer sr-only"><div class="p-2.5 text-center rounded-xl border border-slate-200 text-xs font-bold peer-checked:bg-brand-600 peer-checked:text-white peer-checked:border-brand-600 transition">Өвчин, хортон</div></label>
+            <label class="cursor-pointer"><input type="radio" name="req-cat" value="Услалт, бордоо" class="peer sr-only"><div class="p-2.5 text-center rounded-xl border border-slate-200 text-xs font-bold peer-checked:bg-brand-600 peer-checked:text-white peer-checked:border-brand-600 transition">Услалт, бордоо</div></label>
+            <label class="cursor-pointer"><input type="radio" name="req-cat" value="Дулаан, хөрс" class="peer sr-only"><div class="p-2.5 text-center rounded-xl border border-slate-200 text-xs font-bold peer-checked:bg-brand-600 peer-checked:text-white peer-checked:border-brand-600 transition">Дулаан, хөрс</div></label>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <label id="photo-attach-btn" class="cursor-pointer p-3.5 rounded-2xl border-2 border-dashed border-brand-300 bg-brand-50/50 hover:bg-brand-50 text-brand-800 flex flex-col items-center justify-center gap-1.5 transition">
+            <i class="fa-solid fa-camera text-xl"></i>
+            <span class="text-xs font-bold text-center" id="photo-attach-text">Зураг дарах</span>
+            <input type="file" accept="image/*" capture="environment" class="hidden" id="req-photo-input" onchange="App.attachRequestPhoto(this)">
+          </label>
+          <button type="button" onclick="App.toggleVoiceRecord()" id="voice-record-btn" class="p-3.5 rounded-2xl border-2 border-dashed border-amber-300 bg-amber-50/50 hover:bg-amber-50 text-amber-800 flex flex-col items-center justify-center gap-1.5 transition">
+            <i class="fa-solid fa-microphone text-xl"></i>
+            <span class="text-xs font-bold" id="voice-record-text">Дуугаар хэлэх</span>
+          </button>
+        </div>
+        <img id="req-photo-preview" alt="" class="hidden w-full max-h-48 object-cover rounded-xl border border-slate-200">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1" for="req-text-input">Асуултаа бичих (дуугаар хэлсэн нь энд бууна)</label>
+          <textarea id="req-text-input" rows="3" required placeholder="Жишээ нь: Өргөст хэмхийн навч ирмэгээрээ шарлаж хатаад байна..." class="w-full rounded-2xl border border-slate-300 p-3.5 text-base focus:ring-2 focus:ring-brand-500 outline-none"></textarea>
+        </div>
+        <button type="submit" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-extrabold py-4 rounded-2xl text-base shadow-lg shadow-brand-600/20 transition">Зөвлөх рүү илгээх</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="modal-qr-login" class="modal fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl text-center space-y-4 fade-in">
+      <div class="flex justify-end"><button onclick="App.closeModal('modal-qr-login')" class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-600" aria-label="Хаах"><i class="fa-solid fa-xmark"></i></button></div>
+      <div class="w-20 h-20 rounded-2xl bg-brand-100 text-brand-700 flex items-center justify-center text-4xl mx-auto"><i class="fa-solid fa-qrcode"></i></div>
+      <h3 class="text-xl font-extrabold text-slate-900">Хүлэмжийн QR нэвтрэлт</h3>
+      <p class="text-sm text-slate-600">Хүлэмжийн хаалган дээрх QR наалтыг уншуулж, бүртгэлтэй утасны дугаараа оруулан нэвтэрнэ.</p>
+      <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 text-left space-y-2">
+        <label class="text-xs font-bold text-slate-500 block" for="qr-phone">Утасны дугаар</label>
+        <input type="tel" id="qr-phone" value="99384512" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-base font-bold text-slate-900">
+      </div>
+      <button onclick="App.closeModal('modal-qr-login'); App.toast('ХВ-0412 хүлэмжийн бүртгэлээр амжилттай нэвтэрлээ!', 'success')" class="btn-primary w-full py-3.5 text-base">Нэвтрэх</button>
+    </div>
+  </div>
+
+  <div id="modal-inspection" class="modal fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 fade-in">
+      <div class="flex items-center justify-between">
+        <div><span class="text-xs font-bold text-earth-600 uppercase">Талбайн үзлэг</span><h3 class="text-lg font-extrabold text-slate-900">Хүлэмжийн газар дээрх үзлэг</h3></div>
+        <button onclick="App.closeModal('modal-inspection')" class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-600" aria-label="Хаах"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 flex items-center justify-between text-xs">
+        <div class="flex items-center gap-2 text-slate-700 font-semibold"><i class="fa-solid fa-location-dot text-red-500"></i><span id="inspection-gps">49.6342° N, 100.1625° E (Мөрөн)</span></div>
+        <span class="text-slate-500 font-mono" id="inspection-timestamp"></span>
+      </div>
+      <form onsubmit="App.submitInspection(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1" for="insp-code">Хүлэмжийн код (QR уншуулсан)</label>
+          <select id="insp-code" class="w-full bg-brand-50 border border-brand-200 rounded-xl px-3 py-2 text-sm font-bold text-brand-900">
+            <option>ХВ-0412 (Б. Доржсүрэн)</option><option>ХВ-0891 (Ц. Мөнхбат)</option><option>ХВ-0154 (Д. Оюунцэцэг)</option><option>ХВ-0233 (Э. Ганбаатар)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1" for="insp-status">Ерөнхий байдал</label>
+          <select id="insp-status" class="input">
+            <option>Сайн (Хэвийн ургалттай)</option><option>Дунд (Арчилгаа шаардлагатай)</option><option>Муу (Яаралтай арга хэмжээ авах)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1" for="insp-note">Үзлэгийн тэмдэглэл</label>
+          <textarea id="insp-note" rows="3" required placeholder="Бүрхүүл, хөрсний чийг, ургамлын өсөлтийн талаар..." class="w-full border border-slate-300 rounded-xl p-3 text-sm"></textarea>
+        </div>
+        <button type="submit" class="w-full bg-earth-600 hover:bg-earth-800 text-white font-bold py-3.5 rounded-xl text-sm shadow transition">Үзлэг хадгалах</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="modal-kb-editor" class="modal fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4 fade-in max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-extrabold text-slate-900" id="kb-editor-title">Шинэ нийтлэл</h3>
+        <button onclick="App.closeModal('modal-kb-editor')" class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-600" aria-label="Хаах"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form onsubmit="App.saveKb(event)" class="space-y-3">
+        <input type="hidden" id="kb-id">
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="block text-xs font-bold text-slate-700 mb-1" for="kb-crop">Таримал</label>
+            <select id="kb-crop" class="input"><option>Нийтлэг</option><option>Өргөст хэмх</option><option>Улаан лооль</option><option>Чинжүү</option><option>Навчит ногоо</option></select></div>
+          <div><label class="block text-xs font-bold text-slate-700 mb-1" for="kb-cat">Ангилал</label>
+            <select id="kb-cat" class="input"><option>Өвчин, хортон</option><option>Услалт, бордоо</option><option>Дулаан, хөрс</option></select></div>
+        </div>
+        <div><label class="block text-xs font-bold text-slate-700 mb-1" for="kb-topic">Гарчиг (асуудал)</label><input id="kb-topic" required class="input" placeholder="Жишээ: Навч шарлах"></div>
+        <div><label class="block text-xs font-bold text-slate-700 mb-1" for="kb-cause">Шалтгаан</label><textarea id="kb-cause" rows="2" required class="input font-medium"></textarea></div>
+        <div><label class="block text-xs font-bold text-slate-700 mb-1" for="kb-action">Арга хэмжээ</label><textarea id="kb-action" rows="3" required class="input font-medium"></textarea></div>
+        <div><label class="block text-xs font-bold text-slate-700 mb-1" for="kb-tags">Түлхүүр үгс (таслалаар)</label><input id="kb-tags" class="input font-medium" placeholder="шарлах, навч, азот"></div>
+        <div class="flex gap-2">
+          <button type="button" id="kb-delete-btn" onclick="App.deleteKb()" class="hidden px-4 py-3 rounded-xl bg-red-50 text-red-700 font-bold text-sm hover:bg-red-100"><i class="fa-solid fa-trash"></i></button>
+          <button class="btn-primary flex-1 py-3 text-sm">Хадгалах ба баталгаажуулах</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="modal-lesson" class="modal fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white rounded-t-3xl sm:rounded-3xl max-w-xl w-full shadow-2xl fade-in max-h-[92vh] flex flex-col">
+      <div class="p-5 border-b border-slate-100 flex items-start justify-between gap-3">
+        <div><span class="text-xs font-bold text-brand-700" id="lesson-module"></span><h3 class="text-lg font-extrabold text-slate-900" id="lesson-title"></h3></div>
+        <button onclick="App.closeModal('modal-lesson')" class="w-8 h-8 shrink-0 rounded-full bg-slate-100 flex items-center justify-center text-slate-600" aria-label="Хаах"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-3 text-[15px] leading-relaxed text-slate-700" id="lesson-body"></div>
+      <div class="p-4 border-t border-slate-100 flex items-center justify-between gap-2">
+        <button onclick="App.lessonNav(-1)" id="lesson-prev" class="px-4 py-2.5 rounded-xl bg-slate-100 font-bold text-sm text-slate-700 hover:bg-slate-200"><i class="fa-solid fa-chevron-left mr-1"></i>Өмнөх</button>
+        <button onclick="App.completeLesson()" id="lesson-done" class="btn-primary px-5 py-2.5 text-sm"></button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-quiz" class="modal fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4 fade-in max-h-[92vh] overflow-y-auto" id="quiz-body"></div>
+  </div>
+
+  <div id="modal-cert" class="modal fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-2xl w-full p-4 shadow-2xl fade-in">
+      <div class="print-area border-8 border-double border-brand-700 rounded-2xl p-8 text-center bg-gradient-to-b from-brand-50 to-white">
+        <i class="fa-solid fa-award text-5xl text-amber-500"></i>
+        <p class="text-xs font-extrabold tracking-[0.3em] text-brand-700 mt-3">ГЭРЧИЛГЭЭ</p>
+        <h3 class="text-2xl font-extrabold text-slate-900 mt-2">Хүлэмжийн аж ахуйн суурь сургалт</h3>
+        <p class="text-sm text-slate-600 mt-4">Энэхүү гэрчилгээг</p>
+        <p class="text-2xl font-extrabold text-brand-800 mt-1" id="cert-name">Б. Доржсүрэн</p>
+        <p class="text-sm text-slate-600 mt-2">6 модуль сургалтыг амжилттай дүүргэж, шалгалтад <strong id="cert-score"></strong> оноо авсныг гэрчилнэ.</p>
+        <div class="flex justify-between items-end mt-8 text-xs text-slate-500">
+          <div class="text-left"><p class="font-bold text-slate-700">Др. Б. Энхтайван</p><p>Ахлах агрономич</p></div>
+          <div class="text-right"><p class="font-bold text-slate-700" id="cert-date"></p><p>Хөвсгөл аймгийн ХХААГ</p></div>
+        </div>
+      </div>
+      <div class="flex gap-2 mt-4">
+        <button onclick="App.closeModal('modal-cert')" class="flex-1 py-3 rounded-xl bg-slate-100 font-bold text-sm">Хаах</button>
+        <button onclick="window.print()" class="btn-primary flex-1 py-3 text-sm"><i class="fa-solid fa-print mr-1"></i>Хэвлэх / PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-chat-settings" class="modal fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 fade-in">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-extrabold text-slate-900">Чатботын тохиргоо</h3>
+        <button onclick="App.closeModal('modal-chat-settings')" class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-600" aria-label="Хаах"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <p class="text-sm text-slate-600">Анхдагчаар чатбот энэ төхөөрөмж дээрх <strong>баталгаажсан мэдлэгийн сангаас</strong> хариулна (офлайн ч ажиллана). Claude AI-тай холбох бол таны сервер дээрх API хаягийг оруулна уу. API түлхүүрийг хөтөч дээр бус, зөвхөн сервер дээр хадгална.</p>
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1" for="chat-api-url">Серверийн API хаяг (сонголттой)</label>
+        <input id="chat-api-url" class="input font-medium" placeholder="https://таны-сервер.mn/api/chat">
+        <p class="text-[11px] text-slate-500 mt-1">POST {"question","history","context"} → {"answer"} хэлбэрээр хариулна.</p>
+      </div>
+      <button onclick="App.saveChatSettings()" class="btn-primary w-full py-3 text-sm">Хадгалах</button>
+    </div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

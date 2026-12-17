@@ -1,0 +1,1021 @@
+/* Хөвсгөл Хүлэмж PWA — үндсэн логик */
+'use strict';
+
+const App = (() => {
+  const STORE_KEY = 'khh-state-v2';
+  const OWNER_CODE = 'ХВ-0412';
+  const ROUTES = ['home', 'owner', 'advisor', 'agronomist', 'admin', 'learning', 'chatbot'];
+
+  // ------------------------------------------------------------ STATE
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  function freshState() {
+    return {
+      requests: clone(SEED.requests), harvests: clone(SEED.harvests), inspections: clone(SEED.inspections),
+      alerts: clone(SEED.alerts), kb: clone(SEED.kb), queue: [],
+      learning: { done: {}, quizBest: null, offline: false },
+      chat: [], settings: { apiUrl: '' }
+    };
+  }
+  let state;
+  try { state = Object.assign(freshState(), JSON.parse(localStorage.getItem(STORE_KEY) || 'null') || {}); }
+  catch (e) { state = freshState(); }
+  function save() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
+    catch (e) { // зураг ихдвэл чатын зургийг хасаад дахин оролдоно
+      state.chat.forEach(m => delete m.photo);
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (_) {}
+    }
+  }
+
+  const ui = { route: 'home', ownerTab: 'history', advFilter: 'all', selReq: null, kbCat: 'Бүгд',
+    soumSort: { key: 'count', dir: -1 }, learnTab: 'modules', lesson: null, quiz: null,
+    simOffline: false, reqPhoto: null, chatPhoto: null, recognizing: null };
+
+  // ------------------------------------------------------------ HELPERS
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const nl2br = (s) => esc(s).replace(/\n/g, '<br>');
+  function timeAgo(ts) {
+    const s = Math.max(0, (Date.now() - ts) / 1000);
+    if (s < 60) return 'Дөнгөж сая';
+    if (s < 3600) return `${Math.floor(s / 60)} минутын өмнө`;
+    if (s < 86400) return `${Math.floor(s / 3600)} цагийн өмнө`;
+    return `${Math.floor(s / 86400)} хоногийн өмнө`;
+  }
+  const fmtTime = (ts) => new Date(ts).toLocaleString('mn-MN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const isOffline = () => ui.simOffline || !navigator.onLine;
+
+  function toast(message, type = 'success') {
+    const colors = { success: 'bg-slate-900 text-white border-brand-500', warning: 'bg-amber-500 text-slate-950 border-amber-700', info: 'bg-sky-900 text-white border-sky-400', error: 'bg-red-700 text-white border-red-300' };
+    const icons = { success: 'fa-circle-check text-brand-400', warning: 'fa-triangle-exclamation text-slate-900', info: 'fa-circle-info text-sky-300', error: 'fa-circle-xmark text-red-200' };
+    const t = document.createElement('div');
+    t.className = `pointer-events-auto flex items-center gap-3 p-4 rounded-2xl shadow-xl border-l-4 text-sm font-bold transition-all duration-300 translate-y-2 opacity-0 ${colors[type]}`;
+    t.innerHTML = `<i class="fa-solid ${icons[type]} text-lg"></i><span class="flex-1 leading-snug">${esc(message)}</span>`;
+    $('toast-container').appendChild(t);
+    requestAnimationFrame(() => t.classList.remove('translate-y-2', 'opacity-0'));
+    setTimeout(() => { t.classList.add('opacity-0', 'translate-y-2'); setTimeout(() => t.remove(), 300); }, 3800);
+  }
+
+  function openModal(id) { const m = $(id); m.classList.remove('hidden'); m.classList.add('flex'); document.body.style.overflow = 'hidden'; }
+  function closeModal(id) {
+    const m = $(id); m.classList.add('hidden'); m.classList.remove('flex');
+    if (!document.querySelector('.modal.flex')) document.body.style.overflow = '';
+  }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.modal.flex').forEach(m => closeModal(m.id)); });
+  document.addEventListener('click', e => { if (e.target.classList && e.target.classList.contains('modal')) closeModal(e.target.id); });
+
+  // Зургийг шахах (дата хэмнэлт)
+  function compressImage(file, maxSide = 800, quality = 0.7) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = reject;
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = reject;
+        img.onload = () => {
+          const k = Math.min(1, maxSide / Math.max(img.width, img.height));
+          const c = document.createElement('canvas');
+          c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          const url = c.toDataURL('image/jpeg', quality);
+          resolve({ url, kb: Math.round(url.length * 0.75 / 1024), canvas: c });
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  // ------------------------------------------------------------ OFFLINE QUEUE
+  function enqueue(label) {
+    state.queue.push({ label, at: Date.now() }); save(); updateOfflineUi();
+  }
+  function flushQueue() {
+    if (!state.queue.length) return;
+    const n = state.queue.length; state.queue = []; save(); updateOfflineUi();
+    toast(`Сүлжээ орлоо! Хүлээгдэж байсан ${n} мэдээлэл сервер рүү илгээгдлээ.`, 'success');
+  }
+  function updateOfflineUi() {
+    const off = isOffline();
+    $('offline-toggle-btn').className = off
+      ? 'flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold border border-amber-500/50 bg-amber-500/20 text-amber-300 transition-all'
+      : 'flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20 transition-all';
+    $('offline-dot').className = off ? 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse' : 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+    $('offline-label').textContent = off ? 'Offline' : 'Онлайн';
+    $('offline-banner').classList.toggle('hidden', !off);
+    $('offline-banner').classList.toggle('flex', off);
+    const b = $('offline-queue-badge');
+    b.classList.toggle('hidden', !state.queue.length);
+    b.textContent = `${state.queue.length} хүлээгдэж буй`;
+  }
+  function toggleOffline() {
+    ui.simOffline = !ui.simOffline;
+    updateOfflineUi();
+    if (isOffline()) toast('Offline горим идэвхжлээ. Өгөгдөл төхөөрөмж дээр хадгалагдана.', 'warning');
+    else { state.queue.length ? flushQueue() : toast('Интернэт холболт сэргэлээ.', 'success'); }
+  }
+  window.addEventListener('online', () => { updateOfflineUi(); if (!isOffline()) flushQueue(); });
+  window.addEventListener('offline', () => { updateOfflineUi(); toast('Интернэт тасарлаа. Офлайн горимд шилжлээ.', 'warning'); });
+
+  // ------------------------------------------------------------ ROUTER
+  function route() {
+    const r = (location.hash.replace(/^#\/?/, '') || 'home').split('?')[0];
+    ui.route = ROUTES.includes(r) ? r : 'home';
+    document.querySelectorAll('.view').forEach(v => v.classList.add('hidden'));
+    $('view-' + ui.route).classList.remove('hidden');
+    document.querySelectorAll('[data-route]').forEach(a => a.classList.toggle('active', a.dataset.route === ui.route));
+    const navActive = document.querySelector(`header [data-route="${ui.route}"]`);
+    if (navActive) navActive.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    render();
+    window.scrollTo(0, 0);
+    if (ui.route === 'chatbot') setTimeout(() => $('chat-input').focus({ preventScroll: true }), 50);
+  }
+  function render() {
+    ({ home: renderHome, owner: renderOwner, advisor: renderAdvisor, agronomist: renderAgronomist,
+       admin: renderAdmin, learning: renderLearning, chatbot: renderChat })[ui.route]();
+  }
+
+  // ------------------------------------------------------------ KNOWLEDGE SEARCH
+  const STOP = ['байна', 'байгаа', 'байх', 'бай', 'яах', 'юу', 'вэ', 'уу', 'үү', 'юм', 'гэж', 'энэ', 'тэр', 'манай', 'миний', 'хүлэмж', 'хэрхэн', 'яаж', 'болох', 'болж', 'зураг', 'явууллаа', 'сайн', 'ямар', 'бол', 'нь', 'их', 'маш'];
+  function tokens(text) {
+    return String(text).toLowerCase().split(/[^a-zа-яөүё0-9]+/i).filter(w => w.length >= 3 && !STOP.some(s => w.startsWith(s) && s.length >= 4 || w === s));
+  }
+  function kbSearch(query) {
+    const toks = tokens(query);
+    if (!toks.length) return [];
+    return state.kb.map(a => {
+      const hay = `${a.topic} ${a.cause} ${a.action} ${a.crop}`.toLowerCase();
+      let score = 0;
+      toks.forEach(t => {
+        const p = t.slice(0, Math.min(5, Math.max(4, t.length - 2)));
+        if ((a.tags || []).some(tag => tag.toLowerCase().startsWith(p) || t.startsWith(tag.toLowerCase().slice(0, 4)))) score += 3;
+        else if (a.topic.toLowerCase().includes(p)) score += 3;
+        else if (hay.includes(p)) score += 1;
+      });
+      const crop = a.crop.toLowerCase().split(' ')[0];
+      if (a.crop !== 'Нийтлэг' && String(query).toLowerCase().includes(crop.slice(0, 4))) score += 2;
+      return { a, score };
+    }).filter(x => x.score >= 3).sort((x, y) => y.score - x.score);
+  }
+
+  // ------------------------------------------------------------ HOME
+  function renderHome() {
+    const open = state.requests.filter(r => r.status !== 'answered').length;
+    const done = Object.keys(state.learning.done).length;
+    const total = SEED.modules.reduce((s, m) => s + m.lessons.length, 0);
+    const stats = [
+      ['fa-warehouse', 'bg-brand-100 text-brand-700', '1,842', 'Бүртгэлтэй хүлэмж'],
+      ['fa-inbox', 'bg-red-100 text-red-700', open, 'Хариу хүлээж буй хүсэлт'],
+      ['fa-book-medical', 'bg-purple-100 text-purple-700', state.kb.length, 'Баталгаажсан мэдлэг'],
+      ['fa-graduation-cap', 'bg-emerald-100 text-emerald-700', `${Math.round(done / total * 100)}%`, 'Таны сургалтын ахиц']
+    ];
+    $('home-stats').innerHTML = stats.map(([ic, cl, v, l]) => `
+      <div class="card p-4 flex items-center gap-3">
+        <span class="w-10 h-10 rounded-xl ${cl} flex items-center justify-center shrink-0"><i class="fa-solid ${ic}"></i></span>
+        <div><span class="text-2xl font-extrabold text-slate-900 block leading-none">${v}</span><span class="text-xs text-slate-500">${l}</span></div>
+      </div>`).join('');
+  }
+
+  // ------------------------------------------------------------ OWNER
+  const ALERT_STYLE = {
+    frost: ['fa-temperature-arrow-down', 'Хүйтрэлтийн анхааруулга'], wind: ['fa-wind', 'Шуурганы анхааруулга'],
+    pest: ['fa-bug', 'Хортон шавжийн анхааруулга'], info: ['fa-circle-info', 'Мэдээлэл']
+  };
+  function renderOwner() {
+    const al = state.alerts.find(a => a.soum === 'Бүх сум' || a.soum === 'Мөрөн');
+    $('owner-alert').innerHTML = al ? `
+      <div class="bg-gradient-to-r from-amber-50 to-orange-50 border-l-4 border-amber-500 rounded-2xl p-4 shadow-sm fade-in">
+        <div class="flex items-start gap-3">
+          <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0 text-lg mt-0.5"><i class="fa-solid ${ALERT_STYLE[al.type][0]}"></i></div>
+          <div class="flex-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-amber-800 bg-amber-200/70 px-2 py-0.5 rounded-md">${ALERT_STYLE[al.type][1]}</span>
+              <span class="text-xs text-slate-500 font-medium">${timeAgo(al.at)}</span>
+            </div>
+            <p class="text-sm text-slate-800 font-semibold mt-1.5 leading-snug">${esc(al.text)}</p>
+          </div>
+        </div>
+      </div>` : '';
+    const total = SEED.modules.reduce((s, m) => s + m.lessons.length, 0);
+    $('owner-learning-progress').textContent = `${Math.round(Object.keys(state.learning.done).length / total * 100)}% дууссан`;
+    if (!$('harvest-date').value) $('harvest-date').value = new Date().toISOString().slice(0, 10);
+    switchOwnerTab(ui.ownerTab);
+    renderOwnerRequests(); renderHarvests(); renderCalendar();
+  }
+  function switchOwnerTab(tab) {
+    ui.ownerTab = tab;
+    document.querySelectorAll('.owner-tab').forEach(b => {
+      const on = b.dataset.otab === tab;
+      b.classList.toggle('bg-white', on); b.classList.toggle('text-brand-800', on); b.classList.toggle('shadow-sm', on);
+      b.classList.toggle('text-slate-600', !on);
+    });
+    document.querySelectorAll('.owner-panel').forEach(p => p.classList.toggle('hidden', p.id !== 'owner-content-' + tab));
+  }
+  function renderOwnerRequests() {
+    const reqs = state.requests.filter(r => r.code === OWNER_CODE);
+    $('owner-req-count').textContent = `Нийт ${reqs.length} хүсэлт`;
+    $('owner-requests-list').innerHTML = reqs.length ? reqs.map(req => {
+      const answered = req.status === 'answered';
+      const badge = answered ? '<span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-brand-100 text-brand-800"><i class="fa-solid fa-check-circle mr-1"></i> Зөвлөгөө ирсэн</span>'
+        : req.status === 'expert' ? '<span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-purple-100 text-purple-800"><i class="fa-solid fa-microscope mr-1"></i> Агрономич хянаж байна</span>'
+        : '<span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800"><i class="fa-solid fa-clock mr-1"></i> Зөвлөх хянаж байна</span>';
+      return `
+        <div class="card p-4 space-y-3 fade-in">
+          <div class="flex items-center justify-between gap-2">${badge}<span class="text-xs text-slate-400 font-medium">${timeAgo(req.createdAt)}</span></div>
+          <p class="text-sm font-semibold text-slate-800">${esc(req.text)}</p>
+          ${req.photoUrl ? `<img src="${req.photoUrl}" alt="Илгээсэн зураг" class="w-full max-h-40 object-cover rounded-xl border border-slate-200">` : ''}
+          ${answered ? `
+            <div class="bg-brand-50 border border-brand-200 rounded-xl p-3.5 space-y-2">
+              <div class="flex items-center gap-1.5 text-xs font-extrabold text-brand-800"><i class="fa-solid fa-user-doctor"></i> Зөвлөхийн хариу:</div>
+              <p class="text-sm text-slate-800 leading-relaxed">${nl2br(req.finalAdvice)}</p>
+              <div class="pt-2 border-t border-brand-200/70 flex items-center justify-between gap-2">
+                <span class="text-xs font-bold text-slate-700">Энэ зөвлөгөө тусалсан уу?</span>
+                ${req.helpful === null ? `
+                  <div class="flex gap-1.5">
+                    <button onclick="App.rateAdvice(${req.id}, true)" class="px-3 py-1 rounded-lg bg-brand-600 text-white text-xs font-bold hover:bg-brand-700">Тийм</button>
+                    <button onclick="App.rateAdvice(${req.id}, false)" class="px-3 py-1 rounded-lg bg-white border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-100">Үгүй</button>
+                  </div>` : `<span class="text-xs font-bold ${req.helpful ? 'text-brand-700' : 'text-slate-500'}"><i class="fa-solid ${req.helpful ? 'fa-heart' : 'fa-comment'} mr-1"></i>${req.helpful ? 'Баярлалаа!' : 'Зөвлөх тантай холбогдоно'}</span>`}
+              </div>
+            </div>` : ''}
+        </div>`;
+    }).join('') : '<p class="text-sm text-slate-500 text-center py-6">Одоогоор хүсэлт алга.</p>';
+  }
+  function rateAdvice(id, ok) {
+    const r = state.requests.find(x => x.id === id); if (!r) return;
+    r.helpful = ok; save(); renderOwnerRequests();
+    toast(ok ? 'Таны үнэлгээ бүртгэгдлээ. Баярлалаа!' : 'Зөвлөх тантай дахин холбогдоно.', ok ? 'success' : 'info');
+  }
+
+  async function attachRequestPhoto(input) {
+    const f = input.files && input.files[0]; if (!f) return;
+    try {
+      const { url, kb } = await compressImage(f);
+      ui.reqPhoto = url;
+      $('req-photo-preview').src = url; $('req-photo-preview').classList.remove('hidden');
+      $('photo-attach-text').textContent = `Зураг хавсаргасан (${kb} KB)`;
+      $('photo-attach-btn').classList.add('bg-brand-100', 'border-brand-600');
+      toast(`Зураг ${kb} KB болж шахагдлаа (дата хэмнэлт).`, 'info');
+    } catch (e) { toast('Зургийг уншиж чадсангүй.', 'error'); }
+    input.value = '';
+  }
+
+  function speechRecognizer(onText, onEnd) {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return null;
+    const r = new SR(); r.lang = 'mn-MN'; r.interimResults = false; r.maxAlternatives = 1;
+    r.onresult = e => onText(e.results[0][0].transcript);
+    r.onerror = () => {}; r.onend = onEnd;
+    return r;
+  }
+  function toggleVoiceRecord() {
+    const btn = $('voice-record-btn'), txt = $('voice-record-text'), input = $('req-text-input');
+    const setRec = (on) => { btn.classList.toggle('bg-red-100', on); btn.classList.toggle('border-red-500', on); btn.classList.toggle('text-red-700', on); };
+    if (ui.recognizing) { ui.recognizing.stop(); return; }
+    const rec = speechRecognizer(t => { input.value = (input.value ? input.value + ' ' : '') + t; toast('Дуут мессеж бичвэр рүү хөрвүүлэгдлээ.', 'success'); },
+      () => { ui.recognizing = null; setRec(false); txt.textContent = 'Дуу бичигдлээ ✓'; });
+    if (rec) {
+      try { rec.start(); ui.recognizing = rec; setRec(true); txt.textContent = 'Сонсож байна... (Зогсоох)'; return; } catch (e) { /* fallthrough */ }
+    }
+    // Хөтөч дэмжихгүй бол жишээ хөрвүүлэлт
+    setRec(true); txt.textContent = 'Бичиж байна...';
+    setTimeout(() => {
+      setRec(false); txt.textContent = 'Дуу бичигдлээ ✓';
+      input.value = 'Сайн байна уу, манай хүлэмжийн өргөст хэмхийн оройн навч хумигдаад байна. Яах вэ?';
+      toast('Таны дуут мессеж бичвэр рүү хөрвүүлэгдлээ (жишээ).', 'info');
+    }, 1500);
+  }
+
+  function newRequest(text, category, photoUrl, channel) {
+    const r = { id: Date.now(), code: OWNER_CODE, owner: 'Б. Доржсүрэн', soum: 'Мөрөн, 4-р баг', phone: '9938-4512',
+      channel, category, status: 'new', createdAt: Date.now(), text, photoUrl: photoUrl || '',
+      internalNote: channel === 'chatbot' ? 'Чатбот итгэлтэй хариулж чадаагүй тул шилжүүлсэн.' : '', expertOpinion: '', finalAdvice: '', helpful: null };
+    state.requests.unshift(r); ui.selReq = r.id; save();
+    if (isOffline()) { enqueue('Зөвлөгөөний хүсэлт'); toast('Интернэтгүй тул хүсэлт утсан дээр хадгалагдлаа.', 'warning'); }
+    else toast('Таны хүсэлт зөвлөх Г. Сарантуяа руу илгээгдлээ!', 'success');
+    return r;
+  }
+  function submitNewAdviceRequest(e) {
+    e.preventDefault();
+    const cat = document.querySelector('input[name="req-cat"]:checked').value;
+    newRequest($('req-text-input').value.trim(), cat, ui.reqPhoto, 'app');
+    closeModal('modal-ask-advice');
+    $('req-text-input').value = ''; ui.reqPhoto = null;
+    $('req-photo-preview').classList.add('hidden');
+    $('photo-attach-text').textContent = 'Зураг дарах';
+    $('photo-attach-btn').classList.remove('bg-brand-100', 'border-brand-600');
+    $('voice-record-text').textContent = 'Дуугаар хэлэх';
+    if (ui.route !== 'owner') location.hash = '#owner';
+    ui.ownerTab = 'history'; render();
+  }
+
+  function renderHarvests() {
+    const h = [...state.harvests].sort((a, b) => b.date.localeCompare(a.date));
+    const total = h.reduce((s, x) => s + Number(x.kg), 0), sold = h.reduce((s, x) => s + Number(x.sold), 0);
+    $('total-harvest-badge').textContent = `Нийт: ${+total.toFixed(1)} кг`;
+    const byCrop = {};
+    h.forEach(x => byCrop[x.crop] = (byCrop[x.crop] || 0) + Number(x.kg));
+    const max = Math.max(1, ...Object.values(byCrop));
+    $('harvest-chart').innerHTML = `
+      <div class="grid grid-cols-2 gap-2 mb-3 text-center">
+        <div class="bg-brand-50 rounded-xl p-2"><span class="block text-lg font-extrabold text-brand-800">${+total.toFixed(1)} кг</span><span class="text-[11px] text-slate-500">Хураасан</span></div>
+        <div class="bg-amber-50 rounded-xl p-2"><span class="block text-lg font-extrabold text-amber-800">${+sold.toFixed(1)} кг</span><span class="text-[11px] text-slate-500">Борлуулсан (${total ? Math.round(sold / total * 100) : 0}%)</span></div>
+      </div>` + Object.entries(byCrop).map(([c, kg]) => `
+      <div class="flex items-center gap-2 text-xs mb-1.5"><span class="w-24 font-semibold text-slate-600 truncate">${esc(c)}</span>
+        <div class="flex-1 h-3 bg-slate-100 rounded-full overflow-hidden"><div class="h-full bg-brand-500 rounded-full" style="width:${kg / max * 100}%"></div></div>
+        <span class="w-12 text-right font-bold text-slate-700">${+kg.toFixed(1)}</span></div>`).join('');
+    $('harvest-list').innerHTML = h.map(x => `
+      <div class="py-3 flex items-center justify-between gap-2">
+        <div><span class="font-bold text-sm text-slate-900 block">${esc(x.crop)}</span><span class="text-xs text-slate-500">${esc(x.date)}</span></div>
+        <div class="flex items-center gap-3">
+          <div class="text-right"><span class="font-extrabold text-sm text-brand-700 block">+${x.kg} кг</span><span class="text-xs text-slate-500">Борлуулсан: ${x.sold} кг</span></div>
+          <button onclick="App.deleteHarvest(${x.id})" class="w-8 h-8 rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600" aria-label="Устгах"><i class="fa-solid fa-trash-can text-xs"></i></button>
+        </div>
+      </div>`).join('');
+  }
+  function addHarvest(e) {
+    e.preventDefault();
+    const kg = Number($('harvest-kg').value), sold = Number($('harvest-sold').value);
+    if (sold > kg) { toast('Борлуулсан кг хураасан кг-аас их байж болохгүй.', 'error'); return; }
+    state.harvests.push({ id: Date.now(), crop: $('harvest-crop').value, date: $('harvest-date').value, kg, sold });
+    save(); renderHarvests();
+    $('harvest-kg').value = ''; $('harvest-sold').value = '';
+    if (isOffline()) { enqueue('Ургацын бүртгэл'); toast('Ургацын бүртгэл утсан дээр хадгалагдлаа (Offline).', 'warning'); }
+    else toast('Ургацын бүртгэл амжилттай нэмэгдлээ!', 'success');
+  }
+  function deleteHarvest(id) {
+    
+    state.harvests = state.harvests.filter(h => h.id !== id); save(); renderHarvests();
+  }
+  function renderCalendar() {
+    $('calendar-list').innerHTML = SEED.calendar.map(c => `
+      <div class="p-3.5 rounded-xl ${c.now ? 'bg-brand-50 border border-brand-200' : 'bg-slate-50 border border-slate-200'}">
+        <div class="flex items-center justify-between mb-1 gap-2">
+          <span class="text-xs font-extrabold px-2 py-0.5 rounded ${c.now ? 'text-brand-800 bg-brand-200/70' : 'text-slate-600 bg-slate-200'}">${c.now ? 'Одоо хийх ажил' : 'Шат'}</span>
+          <span class="text-xs font-semibold text-slate-500">${c.range}</span>
+        </div>
+        <h4 class="font-bold text-sm text-slate-900">${c.title}</h4>
+        <p class="text-xs text-slate-600 mt-1 leading-relaxed">${c.text}</p>
+      </div>`).join('');
+  }
+
+  // ------------------------------------------------------------ ADVISOR
+  const STATUS_BADGE = {
+    new: '<span class="bg-red-100 text-red-700 text-[11px] font-extrabold px-2 py-0.5 rounded-md">Шинэ</span>',
+    expert: '<span class="bg-amber-100 text-amber-800 text-[11px] font-extrabold px-2 py-0.5 rounded-md">Мэргэжилтэнд</span>',
+    answered: '<span class="bg-brand-100 text-brand-800 text-[11px] font-extrabold px-2 py-0.5 rounded-md">Хариулсан</span>'
+  };
+  const CHANNEL_ICON = {
+    app: '<i class="fa-solid fa-mobile-screen text-slate-500" title="Апп"></i>', telegram: '<i class="fa-brands fa-telegram text-sky-500" title="Telegram"></i>',
+    phone: '<i class="fa-solid fa-phone text-emerald-600" title="Утас"></i>', chatbot: '<i class="fa-solid fa-robot text-violet-600" title="Чатбот"></i>'
+  };
+  function renderAdvisor() {
+    const R = state.requests, cnt = s => R.filter(r => r.status === s).length;
+    const kpis = [['Шинэ хүсэлт', cnt('new'), 'text-red-600', 'fa-inbox'], ['Агрономичид', cnt('expert'), 'text-amber-600', 'fa-share-nodes'],
+      ['Хариулсан', cnt('answered'), 'text-brand-700', 'fa-check-double'], ['Талбайн үзлэг', state.inspections.length, 'text-earth-600', 'fa-clipboard-check']];
+    $('advisor-kpis').innerHTML = kpis.map(([l, v, c, ic]) => `
+      <div class="card p-4"><div class="flex items-center justify-between"><span class="text-xs font-bold text-slate-500">${l}</span><i class="fa-solid ${ic} ${c}"></i></div>
+      <span class="text-2xl font-extrabold text-slate-900">${v}</span></div>`).join('');
+    const filters = [['all', `Бүгд (${R.length})`, 'bg-slate-900 text-white', 'bg-slate-100 text-slate-700 hover:bg-slate-200'],
+      ['new', `Шинэ (${cnt('new')})`, 'bg-red-600 text-white', 'bg-red-50 text-red-700 hover:bg-red-100'],
+      ['expert', `Мэргэжилтэнд (${cnt('expert')})`, 'bg-amber-500 text-white', 'bg-amber-50 text-amber-700 hover:bg-amber-100'],
+      ['answered', `Хариулсан (${cnt('answered')})`, 'bg-brand-600 text-white', 'bg-brand-50 text-brand-700 hover:bg-brand-100']];
+    $('advisor-filters').innerHTML = filters.map(([k, l, on, off]) =>
+      `<button onclick="App.filterAdvisor('${k}')" class="px-3 py-1.5 rounded-xl text-xs font-bold ${ui.advFilter === k ? on : off}">${l}</button>`).join('');
+
+    const list = ui.advFilter === 'all' ? R : R.filter(r => r.status === ui.advFilter);
+    if (!ui.selReq || !R.some(r => r.id === ui.selReq)) ui.selReq = (list[0] || R[0] || {}).id;
+    $('advisor-requests-list').innerHTML = list.length ? list.map(req => `
+      <button onclick="App.selectAdvisorRequest(${req.id})" class="w-full text-left rounded-2xl p-4 border transition-all flex gap-3 ${req.id === ui.selReq ? 'bg-brand-50/60 border-brand-500 shadow-md' : 'bg-white border-slate-200 hover:border-brand-300 shadow-sm'}">
+        ${req.photoUrl ? `<img src="${req.photoUrl}" alt="" class="w-16 h-16 rounded-xl object-cover border border-slate-200 shrink-0">` : `<div class="w-16 h-16 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center shrink-0"><i class="fa-solid fa-comment-dots text-xl"></i></div>`}
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <div class="flex items-center gap-1.5 min-w-0">${STATUS_BADGE[req.status]}<span class="font-extrabold text-sm text-slate-900 truncate">${req.code}</span></div>
+            <div class="flex items-center gap-1.5 text-xs text-slate-400 shrink-0">${CHANNEL_ICON[req.channel] || ''}<span>${timeAgo(req.createdAt)}</span></div>
+          </div>
+          <p class="text-xs text-slate-500 font-semibold">${esc(req.owner)} • ${esc(req.category)}</p>
+          <p class="text-sm text-slate-700 line-clamp-2 font-medium">${esc(req.text)}</p>
+        </div>
+      </button>`).join('') : '<div class="card p-6 text-center text-sm text-slate-500">Энэ ангилалд хүсэлт алга.</div>';
+    renderAdvisorDetail(); renderInspections();
+  }
+  function filterAdvisor(k) { ui.advFilter = k; renderAdvisor(); }
+  function selectAdvisorRequest(id) {
+    ui.selReq = id; renderAdvisor();
+    if (window.innerWidth < 1024) $('advisor-detail-panel').scrollIntoView({ behavior: 'smooth' });
+  }
+  function renderAdvisorDetail() {
+    const req = state.requests.find(r => r.id === ui.selReq);
+    const panel = $('advisor-detail-panel');
+    if (!req) { panel.innerHTML = '<p class="text-sm text-slate-500">Хүсэлт сонгоно уу.</p>'; return; }
+    const sugg = kbSearch(req.text)[0];
+    panel.innerHTML = `
+      <div class="space-y-4 fade-in">
+        <div class="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-slate-100">
+          <div>
+            <div class="flex items-center gap-2 flex-wrap"><h3 class="text-lg font-extrabold text-slate-900">${req.code} — ${esc(req.owner)}</h3>${STATUS_BADGE[req.status]}</div>
+            <p class="text-xs text-slate-500 mt-0.5">${esc(req.soum)} • Утас: <a class="font-bold text-brand-700" href="tel:${esc(req.phone.replace(/\D/g, ''))}">${esc(req.phone)}</a> • ${esc(req.category)}</p>
+          </div>
+          ${req.status === 'new' ? `<button onclick="App.forwardToAgronomist(${req.id})" class="bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold px-3.5 py-2 rounded-xl text-xs flex items-center gap-1.5 transition"><i class="fa-solid fa-share"></i> Агрономичоос асуух</button>` : ''}
+        </div>
+        <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200/80 space-y-3">
+          <span class="text-xs font-bold uppercase text-slate-400 block">Эзний ирүүлсэн хүсэлт • ${timeAgo(req.createdAt)}</span>
+          <p class="text-base text-slate-900 font-medium leading-relaxed">${esc(req.text)}</p>
+          ${req.photoUrl ? `<img src="${req.photoUrl}" alt="Хүлэмжийн зураг" class="w-full max-h-60 object-cover rounded-xl border border-slate-200">` : ''}
+          ${req.internalNote ? `<p class="text-xs text-slate-600"><i class="fa-solid fa-note-sticky text-amber-500 mr-1"></i><strong>Дотоод тэмдэглэл:</strong> ${esc(req.internalNote)}</p>` : ''}
+        </div>
+        ${req.expertOpinion ? `
+          <div class="bg-purple-50 border border-purple-200 rounded-2xl p-4 space-y-1">
+            <div class="flex items-center justify-between gap-2 flex-wrap"><span class="text-xs font-extrabold text-purple-800"><i class="fa-solid fa-microscope mr-1"></i> Агрономич Др. Б. Энхтайваны дүгнэлт:</span><span class="text-[11px] text-purple-600 font-semibold">Эзэнд харагдахгүй</span></div>
+            <p class="text-sm text-purple-950 font-medium">${nl2br(req.expertOpinion)}</p>
+          </div>` : req.status === 'expert' ? `<div class="bg-amber-50 border border-amber-200 rounded-2xl p-3 text-xs font-semibold text-amber-800"><i class="fa-solid fa-hourglass-half mr-1"></i>Агрономичийн дүгнэлтийг хүлээж байна.</div>` : ''}
+        ${sugg && req.status !== 'answered' ? `
+          <div class="bg-sky-50 border border-sky-200 rounded-2xl p-3 text-xs space-y-1.5">
+            <div class="flex items-center justify-between gap-2"><span class="font-extrabold text-sky-900"><i class="fa-solid fa-lightbulb mr-1"></i>Мэдлэгийн сангаас: ${esc(sugg.a.crop)} • ${esc(sugg.a.topic)}</span>
+            <button onclick="App.useKbSuggestion(${sugg.a.id})" class="bg-sky-600 text-white font-bold px-2.5 py-1 rounded-lg shrink-0">Оруулах</button></div>
+            <p class="text-sky-950">${esc(sugg.a.action)}</p>
+          </div>` : ''}
+        <form onsubmit="App.sendFinalAdvice(event, ${req.id})" class="space-y-3 pt-1">
+          <label class="block text-xs font-extrabold text-slate-800" for="advisor-final-input">Эзэнд илгээх эцсийн зөвлөгөө (энгийн, ойлгомжтой хэлээр):</label>
+          <textarea id="advisor-final-input" rows="4" required placeholder="Хүлэмжийн эзэнд ойлгомжтой байдлаар зөвлөгөөгөө бичнэ үү..." class="w-full rounded-2xl border border-slate-300 p-3.5 text-sm font-medium focus:ring-2 focus:ring-brand-500 outline-none">${esc(req.finalAdvice || req.expertOpinion || '')}</textarea>
+          <div class="flex items-center justify-between gap-3 flex-wrap">
+            <span class="text-xs text-slate-500"><i class="fa-solid fa-bell mr-1 text-brand-600"></i>5 хоногийн дараа "Тусалсан уу?" гэж асууна</span>
+            <button type="submit" class="btn-primary px-6 py-3 text-sm"><i class="fa-solid fa-paper-plane mr-1.5"></i>${req.status === 'answered' ? 'Дахин илгээх' : 'Эзэнд илгээх'}</button>
+          </div>
+        </form>
+      </div>`;
+  }
+  function useKbSuggestion(id) {
+    const a = state.kb.find(k => k.id === id); if (!a) return;
+    const ta = $('advisor-final-input');
+    ta.value = `${a.topic}: ${a.cause}\n\nХийх зүйл: ${a.action}`; ta.focus();
+  }
+  function forwardToAgronomist(id) {
+    const r = state.requests.find(x => x.id === id); if (!r) return;
+    r.status = 'expert'; r.internalNote = (r.internalNote ? r.internalNote + ' ' : '') + 'Агрономич руу нэг удаагийн холбоосоор илгээсэн.';
+    save(); renderAdvisor();
+    toast('Агрономич Др. Б. Энхтайван руу нууцлалтай холбоос илгээгдлээ!', 'info');
+  }
+  function sendFinalAdvice(e, id) {
+    e.preventDefault();
+    const r = state.requests.find(x => x.id === id); if (!r) return;
+    r.finalAdvice = $('advisor-final-input').value.trim(); r.status = 'answered'; r.helpful = null;
+    save(); renderAdvisor();
+    if (isOffline()) { enqueue('Зөвлөгөө'); toast('Офлайн: зөвлөгөө сүлжээ ороход илгээгдэнэ.', 'warning'); }
+    else toast(`${r.owner} (${r.code}) руу зөвлөгөө Push болон SMS-ээр илгээгдлээ!`, 'success');
+  }
+  function openInspection() {
+    $('inspection-timestamp').textContent = new Date().toLocaleTimeString('mn-MN', { hour: '2-digit', minute: '2-digit' });
+    openModal('modal-inspection');
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(p => {
+        $('inspection-gps').textContent = `${p.coords.latitude.toFixed(4)}° N, ${p.coords.longitude.toFixed(4)}° E`;
+      }, () => {}, { timeout: 5000, maximumAge: 60000 });
+    }
+  }
+  function submitInspection(e) {
+    e.preventDefault();
+    const code = $('insp-code').value;
+    state.inspections.unshift({ id: Date.now(), code, status: $('insp-status').value, note: $('insp-note').value.trim(),
+      gps: $('inspection-gps').textContent, at: Date.now(), synced: !isOffline() });
+    save(); closeModal('modal-inspection'); $('insp-note').value = '';
+    if (isOffline()) { enqueue('Талбайн үзлэг'); toast(`Үзлэг (${code}) GPS тамгатайгаар утсан дээр хадгалагдлаа!`, 'warning'); }
+    else toast(`Талбайн үзлэг (${code}) амжилттай бүртгэгдлээ!`, 'success');
+    renderAdvisor();
+  }
+  function renderInspections() {
+    $('insp-count').textContent = `${state.inspections.length} үзлэг`;
+    const col = s => s.startsWith('Сайн') ? 'bg-brand-100 text-brand-800' : s.startsWith('Дунд') ? 'bg-amber-100 text-amber-800' : 'bg-red-100 text-red-800';
+    $('inspections-list').innerHTML = state.inspections.map(i => `
+      <div class="py-3 flex items-start justify-between gap-3">
+        <div class="min-w-0"><p class="font-bold text-sm text-slate-900">${esc(i.code)}</p><p class="text-xs text-slate-600">${esc(i.note)}</p>
+          <p class="text-[11px] text-slate-400 mt-0.5"><i class="fa-solid fa-location-dot mr-1"></i>${esc(i.gps)} • ${fmtTime(i.at)}</p></div>
+        <span class="text-[11px] font-bold px-2 py-0.5 rounded-md shrink-0 ${col(i.status)}">${esc(i.status.split(' (')[0])}</span>
+      </div>`).join('') || '<p class="text-sm text-slate-500 py-3">Үзлэг бүртгэгдээгүй.</p>';
+  }
+
+  // ------------------------------------------------------------ AGRONOMIST
+  function renderAgronomist() {
+    const cases = state.requests.filter(r => r.status === 'expert');
+    const pending = cases.filter(c => !c.expertOpinion);
+    $('agro-case-count').textContent = `${pending.length} хүлээгдэж буй`;
+    $('agro-cases').innerHTML = cases.length ? cases.map(c => `
+      <div class="card p-5 space-y-4 fade-in">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3 gap-2 flex-wrap">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-xs font-extrabold px-2.5 py-1 rounded-md ${c.expertOpinion ? 'bg-brand-100 text-brand-800' : 'bg-amber-100 text-amber-800'}">${c.expertOpinion ? 'Дүгнэлт өгсөн' : 'Хариу хүлээж буй'}</span>
+            <span class="text-xs font-bold text-slate-500">Хүлэмж #${c.code} • ${esc(c.category)}</span>
+          </div>
+          <span class="text-xs text-slate-400">${timeAgo(c.createdAt)}</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          ${c.photoUrl ? `<img src="${c.photoUrl}" alt="Ургамлын зураг" class="w-full h-36 object-cover rounded-xl border border-slate-200">` : '<div class="h-36 rounded-xl bg-slate-100 flex items-center justify-center text-slate-400 text-xs font-semibold">Зураггүй</div>'}
+          <div class="sm:col-span-2 space-y-2">
+            <h4 class="font-bold text-base text-slate-900">${esc(c.text)}</h4>
+            ${c.internalNote ? `<p class="text-sm text-slate-700 bg-slate-50 p-3 rounded-xl border border-slate-100"><strong>Зөвлөхийн тэмдэглэл:</strong> ${esc(c.internalNote)}</p>` : ''}
+          </div>
+        </div>
+        <form onsubmit="App.submitAgronomistOpinion(event, ${c.id})" class="space-y-3 pt-2 border-t border-slate-100">
+          <label class="block text-xs font-bold text-slate-700">Мэргэжлийн зөвлөмж бичих:</label>
+          <div class="border border-slate-300 rounded-xl overflow-hidden focus-within:ring-2 focus-within:ring-brand-500">
+            <div class="flex flex-wrap gap-1 p-1.5 bg-slate-50 border-b border-slate-200">
+              ${[['Шалтгаан: ', 'fa-magnifying-glass'], ['Арга хэмжээ: ', 'fa-list-check'], ['Тун хэмжээ: ', 'fa-flask'], ['• ', 'fa-list-ul'], ['Анхаар: ', 'fa-triangle-exclamation']]
+                .map(([t, ic]) => `<button type="button" onclick="App.insertText('op-${c.id}', '${t}')" class="px-2 py-1 rounded-md text-xs font-semibold text-slate-600 hover:bg-white hover:shadow-sm"><i class="fa-solid ${ic} mr-1"></i>${t.replace(': ', '').trim() || 'Жагсаалт'}</button>`).join('')}
+            </div>
+            <textarea id="op-${c.id}" rows="4" required placeholder="Асуудлын шалтгаан, хэрэглэх арга хэмжээ, тун хэмжээг тодорхой бичнэ үү..." class="w-full p-3 text-sm outline-none">${esc(c.expertOpinion)}</textarea>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+              <input type="checkbox" id="kbadd-${c.id}" ${c.expertOpinion ? '' : 'checked'} class="w-4 h-4 rounded accent-green-600"><span>Мэдлэгийн санд нэмэх</span>
+            </label>
+            <button type="submit" class="btn-primary px-5 py-2.5 text-sm"><i class="fa-solid fa-check mr-1"></i>${c.expertOpinion ? 'Шинэчлэх' : 'Дүгнэлт илгээх'}</button>
+          </div>
+        </form>
+      </div>`).join('') : '<div class="card p-8 text-center text-sm text-slate-500"><i class="fa-solid fa-circle-check text-3xl text-brand-500 mb-2 block"></i>Одоогоор дамжуулсан асуудал алга.</div>';
+    renderAgroKb();
+  }
+  function insertText(id, t) {
+    const ta = $(id); const s = ta.selectionStart ?? ta.value.length;
+    const pre = ta.value.slice(0, s), add = (pre && !pre.endsWith('\n') ? '\n' : '') + t;
+    ta.value = pre + add + ta.value.slice(s); ta.focus(); ta.selectionStart = ta.selectionEnd = s + add.length;
+  }
+  function submitAgronomistOpinion(e, id) {
+    e.preventDefault();
+    const r = state.requests.find(x => x.id === id); if (!r) return;
+    const op = $('op-' + id).value.trim();
+    r.expertOpinion = op;
+    if ($('kbadd-' + id).checked) {
+      const crop = /лоол/i.test(r.text) ? 'Улаан лооль' : /хэмх/i.test(r.text) ? 'Өргөст хэмх' : /чинжүү/i.test(r.text) ? 'Чинжүү' : 'Нийтлэг';
+      const topic = /нунтаг|цагаан толбо/i.test(r.text + op) ? 'Нунтаг мөөг (агрономичийн дүгнэлт)' : /фитофтор|хүрэн/i.test(r.text + op) ? 'Хүрэн толбо, навч хуйлрах' : r.text.split(/[.?!]/)[0].slice(0, 50);
+      state.kb.unshift({ id: Date.now(), crop, category: r.category, topic, cause: r.text, action: op,
+        tags: tokens(r.text).slice(0, 8), author: 'Др. Б. Энхтайван', verified: true, isNew: true });
+    }
+    const added = $('kbadd-' + id).checked;
+    save(); renderAgronomist();
+    toast(added ? 'Дүгнэлт зөвлөх рүү илгээгдэж, мэдлэгийн санд нэмэгдлээ!' : 'Дүгнэлт зөвлөх рүү илгээгдлээ!', 'success');
+  }
+  function renderAgroKb() {
+    const cats = ['Бүгд', 'Өвчин, хортон', 'Услалт, бордоо', 'Дулаан, хөрс'];
+    $('agro-kb-cats').innerHTML = cats.map(c => `<button onclick="App.setKbCat('${c}')" class="px-2.5 py-1 rounded-lg text-xs font-bold ${ui.kbCat === c ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">${c}</button>`).join('');
+    const q = $('agro-kb-search').value.trim();
+    let items = q ? kbSearch(q).map(x => x.a) : state.kb;
+    if (q && !items.length) items = state.kb.filter(a => (a.topic + a.cause + a.action).toLowerCase().includes(q.toLowerCase()));
+    if (ui.kbCat !== 'Бүгд') items = items.filter(a => a.category === ui.kbCat);
+    $('agro-kb-list').innerHTML = items.map(a => `
+      <button onclick="App.openKbEditor(${a.id})" class="w-full text-left p-3.5 rounded-xl border space-y-1.5 transition hover:shadow-sm ${a.isNew ? 'bg-brand-50 border-brand-300' : 'bg-slate-50 border-slate-200 hover:border-brand-300'}">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-extrabold text-slate-800">${esc(a.crop)} • ${esc(a.topic)}</span>
+          <span class="text-[11px] px-2 py-0.5 rounded font-semibold shrink-0 ${a.isNew ? 'bg-brand-600 text-white' : 'bg-white border border-slate-200 text-brand-700'}">${a.isNew ? 'Шинэ' : '<i class="fa-solid fa-check mr-0.5"></i>Баталгаажсан'}</span>
+        </div>
+        <p class="text-xs text-slate-700 line-clamp-2"><strong>Шалтгаан:</strong> ${esc(a.cause)}</p>
+        <p class="text-xs text-slate-700 line-clamp-2"><strong>Арга хэмжээ:</strong> ${esc(a.action)}</p>
+      </button>`).join('') || '<p class="text-sm text-slate-500 text-center py-4">Илэрц олдсонгүй.</p>';
+  }
+  function setKbCat(c) { ui.kbCat = c; renderAgroKb(); }
+  function openKbEditor(id) {
+    const a = state.kb.find(k => k.id === id);
+    $('kb-editor-title').textContent = a ? 'Нийтлэл засах' : 'Шинэ нийтлэл';
+    $('kb-id').value = a ? a.id : '';
+    $('kb-crop').value = a ? a.crop : 'Нийтлэг'; $('kb-cat').value = a ? a.category : 'Өвчин, хортон';
+    $('kb-topic').value = a ? a.topic : ''; $('kb-cause').value = a ? a.cause : ''; $('kb-action').value = a ? a.action : '';
+    $('kb-tags').value = a ? (a.tags || []).join(', ') : '';
+    $('kb-delete-btn').classList.toggle('hidden', !a);
+    openModal('modal-kb-editor');
+  }
+  function saveKb(e) {
+    e.preventDefault();
+    const id = Number($('kb-id').value);
+    const data = { crop: $('kb-crop').value, category: $('kb-cat').value, topic: $('kb-topic').value.trim(), cause: $('kb-cause').value.trim(),
+      action: $('kb-action').value.trim(), tags: $('kb-tags').value.split(',').map(s => s.trim().toLowerCase()).filter(Boolean),
+      author: 'Др. Б. Энхтайван', verified: true };
+    if (id) Object.assign(state.kb.find(k => k.id === id), data);
+    else state.kb.unshift(Object.assign({ id: Date.now(), isNew: true }, data));
+    save(); closeModal('modal-kb-editor'); renderAgroKb();
+    toast('Мэдлэгийн сан шинэчлэгдлээ. Чатбот шууд ашиглана.', 'success');
+  }
+  function deleteKb() {
+    const id = Number($('kb-id').value);
+    if (!id) return;
+    state.kb = state.kb.filter(k => k.id !== id); save(); closeModal('modal-kb-editor'); renderAgroKb();
+    toast('Нийтлэл устгагдлаа.', 'info');
+  }
+
+  // ------------------------------------------------------------ ADMIN
+  const usageColor = u => u >= 92 ? '#15803d' : u >= 88 ? '#eab308' : '#ef4444';
+  function renderAdmin() {
+    const R = state.requests, rated = R.filter(r => r.helpful !== null);
+    const success = rated.length ? (94.6 * 50 + rated.filter(r => r.helpful).length * 100) / (50 + rated.length) : 94.6;
+    const kpis = [
+      ['Нийт бүртгэлтэй хүлэмж', '1,842', '24 сум', 'QR коджуулалт: <strong>100%</strong>', 'fa-warehouse', 'bg-brand-100 text-brand-700', 'text-brand-600'],
+      ['Ашиглалтын хувь', '91.4%', '+14.2% өссөн', '1,684 хүлэмж тариалалттай', 'fa-seedling', 'bg-emerald-100 text-emerald-700', 'text-emerald-600'],
+      ['Нийт хураасан ургац', '142.8 тн', 'Энэ улиралд', 'Гол таримал: Өргөст хэмх, Лооль', 'fa-weight-hanging', 'bg-amber-100 text-amber-700', 'text-amber-700'],
+      ['Зөвлөгөөний үр дүн', `${success.toFixed(1)}%`, 'Тусалсан', `Нээлттэй хүсэлт: <strong>${R.filter(r => r.status !== 'answered').length}</strong> • Дундаж хариу: <strong>2.4 цаг</strong>`, 'fa-thumbs-up', 'bg-sky-100 text-sky-700', 'text-sky-700']
+    ];
+    $('admin-kpis').innerHTML = kpis.map(([l, v, s, f, ic, cl, sc]) => `
+      <div class="card p-5">
+        <div class="flex items-center justify-between"><span class="text-xs font-bold text-slate-500 uppercase">${l}</span><div class="w-9 h-9 rounded-xl ${cl} flex items-center justify-center"><i class="fa-solid ${ic}"></i></div></div>
+        <div class="mt-3 flex items-baseline gap-2 flex-wrap"><span class="text-3xl font-extrabold text-slate-900">${v}</span><span class="text-xs font-bold ${sc}">${s}</span></div>
+        <p class="text-xs text-slate-500 mt-1">${f}</p>
+      </div>`).join('');
+
+    // Газрын зураг
+    const pins = SEED.soums.map((s, i) => {
+      const r = 6 + Math.sqrt(s.count) / 3;
+      return `<g class="cursor-pointer" onclick="App.selectSoum(${i})" tabindex="0" role="button" aria-label="${s.name}">
+        ${i === 0 ? `<circle cx="${s.x}" cy="${s.y}" r="${r + 6}" fill="${usageColor(s.usage)}" fill-opacity=".25" class="pulse-ring"/>` : ''}
+        <circle cx="${s.x}" cy="${s.y}" r="${r}" fill="${usageColor(s.usage)}" stroke="#fff" stroke-width="2"/>
+        <text x="${s.x}" y="${s.y + r + 12}" text-anchor="middle" font-size="10" font-weight="700" fill="#334155">${s.name} (${s.count})</text></g>`;
+    }).join('');
+    $('admin-map').innerHTML = `
+      <rect width="400" height="300" fill="#f1f5f9"/>
+      <path d="M40 90 L95 40 L170 22 L260 18 L340 45 L375 110 L365 190 L380 260 L300 292 L180 290 L80 285 L30 220 L22 150Z" fill="#ecfdf5" stroke="#86efac" stroke-width="2" stroke-dasharray="5 4"/>
+      <path d="M205 25 C222 45 220 85 214 112 C209 132 196 136 191 115 C186 88 194 45 205 25Z" fill="#bae6fd" stroke="#7dd3fc" stroke-width="2"/>
+      <text x="222" y="70" font-size="10" fill="#0369a1" font-weight="700">Хөвсгөл нуур</text>
+      ${pins}`;
+    selectSoum(0);
+
+    // Хүснэгт
+    const { key, dir } = ui.soumSort;
+    const rows = [...SEED.soums].sort((a, b) => (a[key] > b[key] ? 1 : a[key] < b[key] ? -1 : 0) * dir);
+    const badge = u => u >= 92 ? 'bg-brand-100 text-brand-800' : u >= 88 ? 'bg-amber-100 text-amber-800' : 'bg-red-100 text-red-800';
+    $('soum-tbody').innerHTML = rows.map(s => `
+      <tr class="hover:bg-slate-50 cursor-pointer" onclick="App.selectSoum(${SEED.soums.indexOf(s)})">
+        <td class="py-3 px-2 font-bold text-slate-900">${s.name}</td><td class="py-3 px-2 font-semibold">${s.count}</td>
+        <td class="py-3 px-2"><span class="${badge(s.usage)} px-2 py-0.5 rounded-md text-xs font-bold">${s.usage}%</span></td>
+        <td class="py-3 px-2">${s.advice}</td><td class="py-3 px-2 font-bold text-slate-800">${s.harvest} тн</td>
+        <td class="py-3 px-2 text-xs text-slate-600">${s.advisor}</td></tr>`).join('');
+    document.querySelectorAll('#soum-thead [data-sort]').forEach(th => {
+      th.onclick = () => { ui.soumSort = { key: th.dataset.sort, dir: ui.soumSort.key === th.dataset.sort ? -ui.soumSort.dir : -1 }; renderAdmin(); };
+      th.querySelector('i')?.remove();
+      if (th.dataset.sort === key) th.insertAdjacentHTML('beforeend', ` <i class="fa-solid fa-sort-${dir > 0 ? 'up' : 'down'}"></i>`);
+    });
+
+    // График
+    const max = Math.max(...SEED.monthly.map(m => m.t)), W = 520, H = 220, pad = 30, bw = (W - pad * 2) / SEED.monthly.length;
+    $('admin-chart').innerHTML = `<svg viewBox="0 0 ${W} ${H}" class="w-full" role="img" aria-label="Сар бүрийн ургацын график">
+      ${[0, 0.25, 0.5, 0.75, 1].map(f => { const y = H - pad - f * (H - pad * 2); return `<line x1="${pad}" x2="${W - pad}" y1="${y}" y2="${y}" stroke="#e2e8f0"/><text x="${pad - 6}" y="${y + 4}" text-anchor="end" font-size="10" fill="#94a3b8">${Math.round(max * f)}</text>`; }).join('')}
+      ${SEED.monthly.map((m, i) => { const h = m.t / max * (H - pad * 2), x = pad + i * bw + bw * 0.2, y = H - pad - h;
+        return `<rect x="${x}" y="${y}" width="${bw * 0.6}" height="${h}" rx="6" fill="${m.t === max ? '#15803d' : '#4ade80'}"><title>${m.m} сар: ${m.t} тн</title></rect>
+        <text x="${x + bw * 0.3}" y="${y - 6}" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">${m.t}</text>
+        <text x="${x + bw * 0.3}" y="${H - pad + 16}" text-anchor="middle" font-size="11" fill="#64748b">${m.m} сар</text>`; }).join('')}
+    </svg>`;
+    renderAlertsLog();
+  }
+  function selectSoum(i) {
+    const s = SEED.soums[i];
+    $('map-soum-name').textContent = s.name + ' сум';
+    $('map-soum-stats').textContent = `${s.count} хүлэмж • ${s.usage}% ашиглалт`;
+    $('map-soum-harvest').textContent = `Ургац: ${s.harvest} тн • Зөвлөх: ${s.advisor}`;
+  }
+  function renderAlertsLog() {
+    $('alerts-log').innerHTML = state.alerts.slice(0, 4).map(a => `
+      <div class="text-xs bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+        <div class="flex justify-between gap-2 font-bold text-slate-700"><span><i class="fa-solid ${ALERT_STYLE[a.type][0]} text-amber-600 mr-1"></i>${a.soum}</span><span class="text-slate-400 font-medium">${timeAgo(a.at)}</span></div>
+        <p class="text-slate-600 mt-0.5 line-clamp-2">${esc(a.text)}</p>
+      </div>`).join('');
+  }
+  function sendAlert(e) {
+    e.preventDefault();
+    state.alerts.unshift({ id: Date.now(), type: $('alert-type').value, soum: $('alert-soum').value, text: $('alert-text').value.trim(), at: Date.now() });
+    save(); $('alert-text').value = ''; renderAlertsLog();
+    const n = $('alert-soum').value === 'Бүх сум' ? '1,842' : (SEED.soums.find(s => s.name === $('alert-soum').value) || {}).count;
+    toast(`Анхааруулга ${n} хүлэмжийн эзэнд илгээгдлээ.`, 'success');
+  }
+  function exportCsv() {
+    const head = ['Сум', 'Хүлэмж', 'Ашиглалт %', 'Зөвлөгөө', 'Ургац (тн)', 'Хариуцсан зөвлөх'];
+    const rows = SEED.soums.map(s => [s.name, s.count, s.usage, s.advice, s.harvest, s.advisor]);
+    const csv = '\ufeff' + [head, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = `khuvsgul-hulemj-tailan-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+    toast('Сумдын тайлан Excel-д нээгдэх CSV хэлбэрээр татагдлаа.', 'success');
+  }
+
+  // ------------------------------------------------------------ LEARNING
+  const lessonKey = (m, l) => `${m}:${l}`;
+  const totalLessons = () => SEED.modules.reduce((s, m) => s + m.lessons.length, 0);
+  function renderLearning() {
+    const done = Object.keys(state.learning.done).length, total = totalLessons(), pct = Math.round(done / total * 100);
+    $('learning-sub').textContent = `${SEED.modules.length} модуль • ${total} хичээл • ${done} дууссан`;
+    $('learning-pct').textContent = pct + '%'; $('learning-bar').style.width = pct + '%';
+    $('learning-offline').checked = !!state.learning.offline;
+    document.querySelectorAll('.learn-tab').forEach(b => {
+      const on = b.dataset.ltab === ui.learnTab;
+      b.classList.toggle('bg-white', on); b.classList.toggle('text-brand-800', on); b.classList.toggle('shadow-sm', on); b.classList.toggle('text-slate-600', !on);
+    });
+    document.querySelectorAll('.learn-panel').forEach(p => p.classList.toggle('hidden', p.id !== 'learn-panel-' + ui.learnTab));
+
+    $('learn-panel-modules').innerHTML = SEED.modules.map((m, mi) => {
+      const d = m.lessons.filter((_, li) => state.learning.done[lessonKey(m.id, li)]).length, p = Math.round(d / m.lessons.length * 100);
+      return `
+        <div class="card p-4">
+          <div class="flex items-center gap-3">
+            <div class="w-14 h-14 rounded-2xl ${p === 100 ? 'bg-brand-600 text-white' : 'bg-brand-50 text-brand-700'} flex items-center justify-center text-xl shrink-0"><i class="fa-solid ${p === 100 ? 'fa-check' : m.icon}"></i></div>
+            <div class="flex-1 min-w-0">
+              <span class="text-[11px] font-bold text-slate-400">Модуль ${mi + 1} • ${m.tag}</span>
+              <h3 class="font-extrabold text-slate-900 leading-tight">${m.title}</h3>
+              <div class="flex items-center gap-2 mt-1.5"><div class="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden"><div class="h-full bg-brand-500" style="width:${p}%"></div></div><span class="text-[11px] font-bold text-slate-500">${d}/${m.lessons.length}</span></div>
+            </div>
+          </div>
+          <div class="mt-3 space-y-1.5">
+            ${m.lessons.map((l, li) => { const ok = state.learning.done[lessonKey(m.id, li)]; return `
+              <button onclick="App.openLesson(${mi}, ${li})" class="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-50 text-left">
+                <span class="w-7 h-7 rounded-full flex items-center justify-center text-xs shrink-0 ${ok ? 'bg-brand-100 text-brand-700' : 'bg-slate-100 text-slate-500'}"><i class="fa-solid ${ok ? 'fa-check' : 'fa-play'}"></i></span>
+                <span class="flex-1 text-sm font-semibold text-slate-800">${l.title}</span>
+                <span class="text-xs text-slate-400">${l.min} мин</span>
+              </button>`; }).join('')}
+          </div>
+        </div>`;
+    }).join('');
+    renderLearnKb(); renderCert();
+  }
+  function switchLearnTab(t) { ui.learnTab = t; renderLearning(); }
+  function openLesson(mi, li) { ui.lesson = { mi, li }; showLesson(); openModal('modal-lesson'); }
+  function showLesson() {
+    const { mi, li } = ui.lesson, m = SEED.modules[mi], l = m.lessons[li];
+    $('lesson-module').textContent = `Модуль ${mi + 1}: ${m.title} • Хичээл ${li + 1}/${m.lessons.length}`;
+    $('lesson-title').textContent = l.title;
+    $('lesson-body').innerHTML = `<div class="h-36 rounded-2xl bg-gradient-to-br from-brand-100 to-brand-50 flex items-center justify-center text-5xl text-brand-600"><i class="fa-solid ${m.icon}"></i></div>` +
+      l.body.map(p => `<p>${esc(p)}</p>`).join('');
+    $('lesson-prev').disabled = mi === 0 && li === 0;
+    $('lesson-prev').classList.toggle('opacity-40', mi === 0 && li === 0);
+    const ok = state.learning.done[lessonKey(m.id, li)];
+    const last = mi === SEED.modules.length - 1 && li === m.lessons.length - 1;
+    $('lesson-done').innerHTML = ok ? (last ? 'Дуусгах' : 'Дараагийн хичээл <i class="fa-solid fa-chevron-right ml-1"></i>') : '<i class="fa-solid fa-check mr-1"></i>Дууссан, дараагийнх';
+  }
+  function lessonNav(d) {
+    let { mi, li } = ui.lesson; li += d;
+    if (li < 0) { mi--; if (mi < 0) return; li = SEED.modules[mi].lessons.length - 1; }
+    if (li >= SEED.modules[mi].lessons.length) { mi++; li = 0; if (mi >= SEED.modules.length) { closeModal('modal-lesson'); return; } }
+    ui.lesson = { mi, li }; showLesson(); $('lesson-body').scrollTop = 0;
+  }
+  function completeLesson() {
+    const { mi, li } = ui.lesson, k = lessonKey(SEED.modules[mi].id, li);
+    if (!state.learning.done[k]) {
+      state.learning.done[k] = Date.now(); save();
+      const m = SEED.modules[mi];
+      if (m.lessons.every((_, i) => state.learning.done[lessonKey(m.id, i)])) toast(`"${m.title}" модулийг дуусгалаа!`, 'success');
+    }
+    renderLearning(); lessonNav(1);
+  }
+  function renderLearnKb() {
+    const q = $('learn-kb-search').value.trim();
+    const items = q ? kbSearch(q).map(x => x.a) : state.kb;
+    $('learn-kb-list').innerHTML = items.map(a => `
+      <div class="card p-4 space-y-2">
+        <div class="flex items-center justify-between gap-2"><span class="text-xs font-extrabold text-brand-800 bg-brand-50 px-2 py-0.5 rounded">${esc(a.crop)} • ${esc(a.category)}</span><span class="text-[11px] text-slate-400"><i class="fa-solid fa-circle-check text-brand-600 mr-1"></i>${esc(a.author)}</span></div>
+        <h4 class="font-extrabold text-slate-900">${esc(a.topic)}</h4>
+        <p class="text-sm text-slate-700"><strong>Шалтгаан:</strong> ${esc(a.cause)}</p>
+        <p class="text-sm text-slate-700"><strong>Арга хэмжээ:</strong> ${esc(a.action)}</p>
+      </div>`).join('') || `<div class="card p-6 text-center text-sm text-slate-500">Илэрц олдсонгүй. <a href="#chatbot" class="font-bold text-brand-700">Чатботоос асуух →</a></div>`;
+  }
+  function renderCert() {
+    const done = Object.keys(state.learning.done).length, total = totalLessons(), best = state.learning.quizBest;
+    const passed = best !== null && best >= 80, allDone = done >= total;
+    $('learn-panel-cert').innerHTML = `
+      <div class="card p-5 flex items-center gap-4">
+        <div class="w-14 h-14 rounded-2xl bg-sky-100 text-sky-700 flex items-center justify-center text-2xl shrink-0"><i class="fa-solid fa-clipboard-question"></i></div>
+        <div class="flex-1"><h3 class="font-extrabold text-slate-900">Мэдлэг шалгах тест</h3>
+          <p class="text-xs text-slate-500">${SEED.quiz.length} асуулт • Тэнцэх босго 80%</p>
+          ${best !== null ? `<div class="mt-2 flex items-center gap-2"><div class="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden"><div class="h-full ${passed ? 'bg-brand-500' : 'bg-amber-500'}" style="width:${best}%"></div></div><span class="text-xs font-bold">${best}%</span></div>` : ''}</div>
+        <button onclick="App.startQuiz()" class="btn-primary px-4 py-2.5 text-sm shrink-0">${best === null ? 'Эхлэх' : 'Дахин өгөх'}</button>
+      </div>
+      <div class="card p-5 flex items-center gap-4 ${allDone && passed ? '' : 'opacity-80'}">
+        <div class="w-14 h-14 rounded-2xl ${allDone && passed ? 'bg-amber-100 text-amber-600' : 'bg-slate-100 text-slate-400'} flex items-center justify-center text-2xl shrink-0"><i class="fa-solid ${allDone && passed ? 'fa-award' : 'fa-lock'}"></i></div>
+        <div class="flex-1"><h3 class="font-extrabold text-slate-900">Гэрчилгээ авах</h3>
+          <p class="text-xs text-slate-500">${allDone && passed ? 'Баяр хүргэе! Гэрчилгээгээ татаж аваарай.' : `Нөхцөл: бүх хичээл (${done}/${total}) ${allDone ? '✓' : ''} • тест ≥80% ${passed ? '✓' : ''}`}</p></div>
+        <button onclick="App.showCert()" ${allDone && passed ? '' : 'disabled'} class="px-4 py-2.5 rounded-xl text-sm font-bold shrink-0 ${allDone && passed ? 'bg-amber-500 hover:bg-amber-600 text-slate-950' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}">Гэрчилгээ</button>
+      </div>`;
+  }
+  function startQuiz() { ui.quiz = { i: 0, correct: 0, picked: null }; showQuiz(); openModal('modal-quiz'); }
+  function showQuiz() {
+    const z = ui.quiz, Q = SEED.quiz;
+    if (z.i >= Q.length) {
+      const pct = Math.round(z.correct / Q.length * 100);
+      state.learning.quizBest = Math.max(state.learning.quizBest ?? 0, pct); save();
+      $('quiz-body').innerHTML = `
+        <div class="text-center space-y-3 py-2">
+          <div class="w-20 h-20 mx-auto rounded-full flex items-center justify-center text-4xl ${pct >= 80 ? 'bg-brand-100 text-brand-700' : 'bg-amber-100 text-amber-700'}"><i class="fa-solid ${pct >= 80 ? 'fa-trophy' : 'fa-rotate'}"></i></div>
+          <h3 class="text-2xl font-extrabold">${pct}%</h3>
+          <p class="text-sm text-slate-600">${Q.length} асуултаас ${z.correct}-д зөв хариулсан. ${pct >= 80 ? 'Та тэнцлээ!' : 'Хичээлээ давтаад дахин оролдоорой.'}</p>
+          <div class="flex gap-2"><button onclick="App.closeModal('modal-quiz')" class="flex-1 py-3 rounded-xl bg-slate-100 font-bold text-sm">Хаах</button>
+          <button onclick="App.startQuiz()" class="btn-primary flex-1 py-3 text-sm">Дахин өгөх</button></div>
+        </div>`;
+      renderLearning(); return;
+    }
+    const q = Q[z.i];
+    $('quiz-body').innerHTML = `
+      <div class="flex items-center justify-between"><span class="text-xs font-bold text-slate-500">Асуулт ${z.i + 1}/${Q.length}</span>
+        <button onclick="App.closeModal('modal-quiz')" class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-600" aria-label="Хаах"><i class="fa-solid fa-xmark"></i></button></div>
+      <div class="h-1.5 bg-slate-100 rounded-full overflow-hidden"><div class="h-full bg-brand-500" style="width:${z.i / Q.length * 100}%"></div></div>
+      <h3 class="text-lg font-extrabold text-slate-900">${q.q}</h3>
+      <div class="space-y-2">${q.a.map((a, i) => {
+        let cls = 'border-slate-200 hover:border-brand-400 hover:bg-brand-50';
+        if (z.picked !== null) cls = i === q.c ? 'border-brand-600 bg-brand-50 text-brand-900' : i === z.picked ? 'border-red-400 bg-red-50 text-red-800' : 'border-slate-200 opacity-60';
+        return `<button ${z.picked !== null ? 'disabled' : ''} onclick="App.answerQuiz(${i})" class="w-full text-left p-3.5 rounded-xl border-2 text-sm font-semibold transition ${cls}">${a}</button>`; }).join('')}</div>
+      ${z.picked !== null ? `<button onclick="App.nextQuiz()" class="btn-primary w-full py-3 text-sm">${z.i + 1 < Q.length ? 'Дараагийн асуулт' : 'Үр дүн харах'}</button>` : ''}`;
+  }
+  function answerQuiz(i) { ui.quiz.picked = i; if (i === SEED.quiz[ui.quiz.i].c) ui.quiz.correct++; showQuiz(); }
+  function nextQuiz() { ui.quiz.i++; ui.quiz.picked = null; showQuiz(); }
+  function showCert() {
+    $('cert-score').textContent = state.learning.quizBest + '%';
+    $('cert-date').textContent = new Date().toLocaleDateString('mn-MN');
+    openModal('modal-cert');
+  }
+  function toggleLearningOffline(on) {
+    state.learning.offline = on; save();
+    if (on && navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage({ type: 'cache-all' });
+    toast(on ? 'Сургалтын материал төхөөрөмж дээр хадгалагдлаа. Интернэтгүй үзэх боломжтой.' : 'Офлайн татах унтарлаа.', on ? 'success' : 'info');
+  }
+
+  // ------------------------------------------------------------ CHATBOT
+  function chatGreeting() {
+    return { role: 'bot', html: `Сайн байна уу, Доржсүрэн гуай! Би агрономичдын баталсан <strong>мэдлэгийн сангаас</strong> хариулна. Асуултаа бичих, зураг илгээх эсвэл дуугаар асуугаарай.`,
+      chips: ['Навч шарлаад байна яах вэ?', 'Цагаан эрвээхэй устгах арга', 'Шөнө хүйтрэх гэж байна', 'Хэд хоног тутамд услах вэ?'] };
+  }
+  function renderChat() {
+    if (!state.chat.length) state.chat.push(chatGreeting());
+    $('chatbot-messages').innerHTML = state.chat.map((m, i) => bubble(m, i)).join('');
+    scrollChat();
+  }
+  function bubble(m, i) {
+    if (m.role === 'user') return `
+      <div class="flex justify-end fade-in"><div class="bg-brand-600 text-white rounded-2xl rounded-tr-none p-3 text-sm font-medium max-w-[80%] shadow-sm space-y-2">
+        ${m.photo ? `<img src="${m.photo}" alt="Илгээсэн зураг" class="rounded-xl max-h-48 w-full object-cover">` : ''}${m.text ? `<p>${esc(m.text)}</p>` : ''}</div></div>`;
+    return `
+      <div class="flex items-start gap-2.5 fade-in">
+        <div class="w-8 h-8 rounded-lg bg-brand-600 text-white flex items-center justify-center text-xs shrink-0 mt-1"><i class="fa-solid fa-robot"></i></div>
+        <div class="bg-white border border-slate-200 rounded-2xl rounded-tl-none p-3 text-sm text-slate-800 shadow-sm max-w-[85%] space-y-2">
+          <div>${m.html}</div>
+          ${m.chips ? `<div class="flex flex-wrap gap-1.5">${m.chips.map(c => `<button onclick="App.sendQuickChat(this.textContent)" class="chip">${esc(c)}</button>`).join('')}</div>` : ''}
+          ${m.escalate && !m.escalated ? `<button onclick="App.escalateChat(${i})" class="bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg"><i class="fa-solid fa-user-doctor mr-1"></i>Зөвлөх рүү илгээх</button>` : ''}
+          ${m.escalated ? '<span class="text-xs font-bold text-brand-700"><i class="fa-solid fa-check mr-1"></i>Зөвлөх рүү илгээгдсэн</span>' : ''}
+        </div>
+      </div>`;
+  }
+  function scrollChat() { const b = $('chatbot-messages'); b.scrollTop = b.scrollHeight; }
+  function sendQuickChat(q) { $('chat-input').value = q; handleChatSubmit(); }
+
+  async function attachChatPhoto(input) {
+    const f = input.files && input.files[0]; if (!f) return;
+    try {
+      const { url, canvas } = await compressImage(f, 640, 0.7);
+      ui.chatPhoto = { url, hint: analyzeLeafColors(canvas) };
+      $('chat-photo-img').src = url; $('chat-photo-preview').classList.remove('hidden');
+    } catch (e) { toast('Зургийг уншиж чадсангүй.', 'error'); }
+    input.value = '';
+  }
+  function removeChatPhoto() { ui.chatPhoto = null; $('chat-photo-preview').classList.add('hidden'); }
+
+  // Зургийн өнгөөр урьдчилсан таамаг (шар / хүрэн / цагаан толбо)
+  function analyzeLeafColors(canvas) {
+    try {
+      const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+      let yellow = 0, brown = 0, white = 0, green = 0, n = 0;
+      for (let i = 0; i < data.length; i += 16) {
+        const r = data[i], g = data[i + 1], b = data[i + 2]; n++;
+        if (r > 170 && g > 150 && b < 110 && Math.abs(r - g) < 70) yellow++;
+        else if (r > 90 && r < 180 && g > 50 && g < 120 && b < 80 && r > g + 25) brown++;
+        else if (r > 215 && g > 215 && b > 215) white++;
+        else if (g > r + 15 && g > b + 15) green++;
+      }
+      const y = yellow / n, br = brown / n, w = white / n;
+      if (br > 0.06) return 'brown'; if (y > 0.12) return 'yellow'; if (w > 0.08 && green / n > 0.2) return 'white';
+    } catch (e) {}
+    return null;
+  }
+
+  async function handleChatSubmit(e) {
+    if (e) e.preventDefault();
+    const input = $('chat-input'), text = input.value.trim(), photo = ui.chatPhoto;
+    if (!text && !photo) return;
+    state.chat.push({ role: 'user', text, photo: photo ? photo.url : null });
+    input.value = ''; removeChatPhoto();
+    renderChat();
+    const box = $('chatbot-messages');
+    box.insertAdjacentHTML('beforeend', `<div id="typing" class="flex items-start gap-2.5"><div class="w-8 h-8 rounded-lg bg-brand-600 text-white flex items-center justify-center text-xs shrink-0"><i class="fa-solid fa-robot"></i></div><div class="bg-white border border-slate-200 rounded-2xl rounded-tl-none px-4 py-3 typing"><span></span><span></span><span></span></div></div>`);
+    scrollChat();
+
+    let reply = null;
+    if (state.settings.apiUrl && !isOffline()) reply = await remoteAnswer(text, photo);
+    if (!reply) { await new Promise(r => setTimeout(r, 600)); reply = localAnswer(text, photo); }
+    $('typing')?.remove();
+    state.chat.push(reply);
+    if (state.chat.length > 60) state.chat = state.chat.slice(-60);
+    save(); renderChat();
+  }
+
+  function articleHtml(a, prefix) {
+    return `${prefix ? `<p class="text-xs font-bold text-slate-500 mb-1">${prefix}</p>` : ''}
+      <p class="font-extrabold text-slate-900">${esc(a.crop)} • ${esc(a.topic)}</p>
+      <p class="mt-1"><strong>Шалтгаан:</strong> ${esc(a.cause)}</p>
+      <p class="mt-1"><strong>Хийх зүйл:</strong> ${esc(a.action)}</p>
+      <span class="text-[11px] text-brand-700 font-semibold mt-1.5 block"><i class="fa-solid fa-circle-check mr-1"></i>Эх сурвалж: ${esc(a.author)} (баталгаажсан)</span>`;
+  }
+  function localAnswer(text, photo) {
+    const lower = text.toLowerCase();
+    if (/^(сайн|сайхан|hi|hello|мэнд)/.test(lower) && text.length < 25)
+      return { role: 'bot', html: 'Сайн байна уу! Хүлэмжийн ямар асуудал байна? Шинж тэмдгийг (навчны өнгө, толбо, хэзээнээс эхэлсэн) дэлгэрэнгүй бичвэл илүү зөв зөвлөнө.', chips: chatGreeting().chips };
+    if (/баярлалаа|гоё|ойлголоо/.test(lower))
+      return { role: 'bot', html: 'Танд амжилт хүсье! 5–7 хоногийн дараа үр дүнг надад эсвэл зөвлөхдөө хэлээрэй. 🌱' };
+    if (/химийн|хор |хороор|пестицид|тун хэмжээ/.test(lower))
+      return { role: 'bot', escalate: true, q: text, photo: photo && photo.url,
+        html: 'Химийн бодисын сонголт, тун хэмжээг зөвхөн <strong>агрономич</strong> тогтооно — буруу хэрэглэвэл ургац, хүний эрүүл мэндэд хортой. Таны асуултыг зөвлөх рүү шилжүүлэх үү?' };
+
+    const hits = text ? kbSearch(text) : [];
+    if (hits.length) {
+      const [best, second] = hits;
+      return { role: 'bot', escalate: true, q: text, photo: photo && photo.url,
+        html: articleHtml(best.a, 'Мэдлэгийн сангаас олдсон хариулт:') +
+          (second && second.score >= best.score - 1 ? `<p class="mt-2 text-xs text-slate-500">Мөн холбоотой: <strong>${esc(second.a.topic)}</strong></p>` : '') +
+          (photo ? '<p class="mt-2 text-xs text-slate-500">Зургийг тань зөвлөхөд хавсаргаж илгээх боломжтой.</p>' : '') +
+          '<p class="mt-2 text-xs text-slate-500">3–5 хоногт сайжрахгүй бол зөвлөх рүү илгээгээрэй.</p>' };
+    }
+    if (photo && photo.hint) {
+      const map = { yellow: 1, brown: 3, white: 5 };
+      const a = state.kb.find(k => k.id === map[photo.hint]);
+      if (a) return { role: 'bot', escalate: true, q: text || 'Зураг илгээсэн (тайлбаргүй)', photo: photo.url,
+        html: `<p class="text-xs font-bold text-amber-700 mb-1"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Зургийн өнгөөр гаргасан урьдчилсан таамаг — баталгаагүй</p>` + articleHtml(a, '') +
+          '<p class="mt-2 text-xs text-slate-500">Зөв оношлохын тулд зургийг зөвлөх рүү илгээхийг зөвлөж байна.</p>' };
+    }
+    if (photo) return { role: 'bot', escalate: true, q: text || 'Зураг илгээсэн (тайлбаргүй)', photo: photo.url,
+      html: 'Зургийг хүлээн авлаа. Зургаар л бүрэн оношлох боломжгүй тул шинж тэмдгийг (аль навч, ямар өнгө, хэзээнээс) бичнэ үү, эсвэл зургийг шууд <strong>зөвлөх рүү</strong> илгээгээрэй.' };
+    return { role: 'bot', escalate: true, q: text,
+      html: 'Уучлаарай, энэ асуултад баталгаажсан мэдлэгийн сангаас итгэлтэй хариулт олдсонгүй. Таны асуултыг <strong>зөвлөх Г. Сарантуяа</strong> руу шилжүүлэх үү? Ихэвчлэн 2–3 цагт хариулдаг.' };
+  }
+  async function remoteAnswer(text, photo) {
+    try {
+      const ctx = kbSearch(text).slice(0, 3).map(x => x.a);
+      const res = await fetch(state.settings.apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: text, hasPhoto: !!photo, context: ctx,
+          history: state.chat.slice(-8).map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text || (m.html || '').replace(/<[^>]+>/g, ' ') })) }) });
+      if (!res.ok) throw new Error(res.status);
+      const data = await res.json();
+      if (!data.answer) throw new Error('empty');
+      return { role: 'bot', escalate: true, q: text, photo: photo && photo.url, html: nl2br(data.answer) + '<span class="text-[11px] text-violet-700 font-semibold mt-1.5 block"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Claude AI</span>' };
+    } catch (e) {
+      toast('AI сервертэй холбогдож чадсангүй — мэдлэгийн сангаас хариулж байна.', 'warning');
+      return null;
+    }
+  }
+  function escalateChat(i) {
+    const m = state.chat[i]; if (!m) return;
+    const q = m.q || [...state.chat.slice(0, i)].reverse().find(x => x.role === 'user')?.text || 'Чатботоос шилжүүлсэн асуулт';
+    newRequest(q, 'Өвчин, хортон', m.photo, 'chatbot');
+    m.escalated = true; save(); renderChat();
+  }
+  function clearChat() { state.chat = []; save(); renderChat(); }
+  function chatVoice() {
+    const mic = $('chat-mic');
+    if (ui.recognizing) { ui.recognizing.stop(); return; }
+    const rec = speechRecognizer(t => { $('chat-input').value = t; handleChatSubmit(); },
+      () => { ui.recognizing = null; mic.classList.remove('bg-red-100', 'text-red-600'); });
+    if (!rec) { toast('Энэ хөтөч дуу таних боломжгүй. Chrome хөтөч ашиглана уу.', 'info'); return; }
+    try { rec.start(); ui.recognizing = rec; mic.classList.add('bg-red-100', 'text-red-600'); toast('Сонсож байна... ярина уу.', 'info'); }
+    catch (e) { toast('Микрофон ашиглах боломжгүй байна.', 'error'); }
+  }
+  function saveChatSettings() {
+    const v = $('chat-api-url').value.trim();
+    if (v && !/^https?:\/\//.test(v)) { toast('Хаяг http(s):// -ээр эхлэх ёстой.', 'error'); return; }
+    state.settings.apiUrl = v; save(); closeModal('modal-chat-settings');
+    toast(v ? 'Claude AI сервер холбогдлоо.' : 'Мэдлэгийн сангийн горимд шилжлээ.', 'success');
+  }
+
+  // ------------------------------------------------------------ PWA
+  let deferredPrompt = null;
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault(); deferredPrompt = e;
+    const b = $('install-btn'); b.classList.remove('hidden'); b.classList.add('flex');
+  });
+  function initPwa() {
+    $('install-btn').onclick = async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null;
+      $('install-btn').classList.add('hidden');
+    };
+    if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+  }
+
+  // ------------------------------------------------------------ INIT
+  function init() {
+    $('chat-api-url').value = state.settings.apiUrl || '';
+    window.addEventListener('hashchange', route);
+    initPwa(); updateOfflineUi(); route();
+    // Цаг тутам "x минутын өмнө" шинэчлэх
+    setInterval(() => { if (!document.querySelector('.modal.flex') && ['owner', 'advisor'].includes(ui.route)) render(); }, 60000);
+  }
+  document.addEventListener('DOMContentLoaded', init);
+
+  return {
+    toast, openModal, closeModal, toggleOffline,
+    switchOwnerTab, rateAdvice, attachRequestPhoto, toggleVoiceRecord, submitNewAdviceRequest, addHarvest, deleteHarvest,
+    filterAdvisor, selectAdvisorRequest, forwardToAgronomist, sendFinalAdvice, useKbSuggestion, openInspection, submitInspection,
+    submitAgronomistOpinion, insertText, renderAgroKb, setKbCat, openKbEditor, saveKb, deleteKb,
+    selectSoum, sendAlert, exportCsv,
+    switchLearnTab, openLesson, lessonNav, completeLesson, renderLearnKb, startQuiz, answerQuiz, nextQuiz, showCert, toggleLearningOffline,
+    sendQuickChat, handleChatSubmit, attachChatPhoto, removeChatPhoto, escalateChat, clearChat, chatVoice, saveChatSettings,
+    _state: () => state, _kbSearch: kbSearch
+  };
+})();
