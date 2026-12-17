@@ -3,7 +3,7 @@
 
 const App = (() => {
   const STORE_KEY = 'khh-state-v2';
-  const ROUTES = ['home', 'zovloh', 'agronomich', 'khyanalt', 'owner', 'advisor', 'agronomist', 'admin', 'learning', 'chatbot'];
+  const ROUTES = ['home', 'zovloh', 'agronomich', 'khyanalt', 'sistem', 'sysadmin', 'owner', 'advisor', 'agronomist', 'admin', 'learning', 'chatbot'];
 
   // ------------------------------------------------------------ STATE
   const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -138,16 +138,20 @@ const App = (() => {
     agronomist: { title: 'Агрономич', name: 'Др. Б. Энхтайван', sub: 'Агрономичийн систем', icon: 'fa-microscope', color: 'bg-purple-600',
       routes: [['agronomist', 'Самбар', 'fa-microscope']] },
     admin: { title: 'Аймгийн хяналт', name: 'ХХААГ', sub: 'Аймгийн хяналтын систем', icon: 'fa-chart-pie', color: 'bg-amber-500',
-      routes: [['admin', 'Хяналт', 'fa-chart-pie']] }
+      routes: [['admin', 'Хяналт', 'fa-chart-pie']] },
+    superadmin: { title: 'Системийн админ', name: 'Админ', sub: 'Системийн удирдлага', icon: 'fa-user-shield', color: 'bg-rose-600',
+      routes: [['sysadmin', 'Хэрэглэгчид', 'fa-users-gear']] }
   };
+  const ROLE_LABEL = { owner: 'Хүлэмж эрхлэгч', advisor: 'Зөвлөх', agronomist: 'Агрономич', admin: 'Аймгийн хяналт', superadmin: 'Системийн админ', pending: 'Хүлээгдэж буй' };
   // Дүр бүр тусдаа нэвтрэх хаягтай: #home (эрхлэгч), #zovloh, #agronomich, #khyanalt
-  const PORTALS = { home: 'owner', zovloh: 'advisor', agronomich: 'agronomist', khyanalt: 'admin' };
-  const PORTAL_OF = { owner: 'home', advisor: 'zovloh', agronomist: 'agronomich', admin: 'khyanalt' };
+  const PORTALS = { home: 'owner', zovloh: 'advisor', agronomich: 'agronomist', khyanalt: 'admin', sistem: 'superadmin' };
+  const PORTAL_OF = { owner: 'home', advisor: 'zovloh', agronomist: 'agronomich', admin: 'khyanalt', superadmin: 'sistem' };
   const PORTAL_TEXT = {
     owner: ['Хүлэмжийн зөвлөх үйлчилгээ', 'Утасны дугаараараа нэвтэрч зөвлөгөө авах, ургацаа бүртгэх, сургалтад хамрагдана уу.'],
     advisor: ['Зөвлөхийн систем', 'Хүлэмж эрхлэгчдийн хүсэлтийг хүлээн авч хариулна.'],
     agronomist: ['Агрономичийн систем', 'Зөвлөхөөс дамжуулсан асуудалд мэргэжлийн дүгнэлт өгч, мэдлэгийн сан бүрдүүлнэ.'],
-    admin: ['Аймгийн хяналтын систем', 'Сумдын үзүүлэлт, тайлан, анхааруулга түгээх.']
+    admin: ['Аймгийн хяналтын систем', 'Сумдын үзүүлэлт, тайлан, анхааруулга түгээх.'],
+    superadmin: ['Системийн удирдлага', 'Хэрэглэгч, ажилтны эрх, системийн ерөнхий байдлыг хянана.']
   };
   const roleOfRoute = (r) => Object.keys(ROLES).find(k => ROLES[k].routes.some(x => x[0] === r));
   function getSession() {
@@ -162,7 +166,24 @@ const App = (() => {
     $('owner-login-btn').innerHTML = `<i class="fa-solid ${ui.ownerRegister ? 'fa-user-plus' : 'fa-right-to-bracket'} mr-1"></i> ${ui.ownerRegister ? 'Бүртгүүлэх' : 'Нэвтрэх'}`;
     $('owner-mode-btn').textContent = ui.ownerRegister ? 'Бүртгэлтэй бол энд дарж нэвтэрнэ үү' : 'Анх удаа бол энд дарж бүртгүүлнэ үү';
   }
-  const AUTH_ERR = { 'Invalid login credentials': 'Нэвтрэх мэдээлэл буруу байна.', 'User already registered': 'Энэ дугаар бүртгэлтэй байна. Нэвтэрнэ үү.' };
+  function toggleStaffRegister(role, force) {
+    ui.staffRegister = typeof force === 'boolean' ? force : !ui.staffRegister;
+    document.querySelectorAll('#view-home [data-portal]').forEach(f => {
+      const reg = f.querySelector('.staff-reg'); if (!reg) return;
+      const on = ui.staffRegister && f.dataset.portal === role;
+      reg.classList.toggle('hidden', !on);
+      reg.querySelector('input').required = on;
+      const pw = f.querySelector('input[type=password]');
+      pw.autocomplete = on ? 'new-password' : 'current-password';
+      if (on) pw.minLength = 8; else pw.removeAttribute('minlength');
+      const btn = f.querySelector('button:not([type=button])');
+      if (!btn.dataset.label) btn.dataset.label = btn.innerHTML;
+      btn.innerHTML = on ? '<i class="fa-solid fa-user-plus mr-1"></i> Бүртгүүлэх хүсэлт илгээх' : btn.dataset.label;
+      f.querySelector('.staff-reg-btn').textContent = on ? 'Бүртгэлтэй бол энд дарж нэвтэрнэ үү' : 'Бүртгэлгүй бол энд дарж хүсэлт илгээнэ үү';
+    });
+  }
+  const AUTH_ERR = { 'Invalid login credentials': 'Нэвтрэх мэдээлэл буруу байна.', 'User already registered': 'Энэ бүртгэл аль хэдийн байна. Нэвтэрнэ үү.',
+    'Password should be at least 6 characters.': 'Нууц үг хэт богино байна.' };
   const allowedRoutes = (sess) => sess ? ROLES[sess.role].routes.map(r => r[0]) : [];
 
   async function login(e, role) {
@@ -179,9 +200,17 @@ const App = (() => {
         prof = ui.ownerRegister ? await Cloud.signUpOwner(phone, pin, $('reg-name').value.trim(), $('reg-soum').value.trim())
                                 : await Cloud.signInOwner(phone, pin);
         $('login-owner-pin').value = '';
+      } else if (ui.staffRegister) {
+        prof = await Cloud.signUpStaff($('login-' + role + '-email').value, $('login-' + role).value, $('reg-' + role + '-name').value.trim(), role);
+        $('login-' + role).value = '';
       } else {
         prof = await Cloud.signInStaff($('login-' + role + '-email').value, $('login-' + role).value);
         $('login-' + role).value = '';
+      }
+      if (prof && prof.blocked) { await Cloud.signOut(); throw new Error('Таны бүртгэл хаагдсан байна. Системийн админтай холбогдоно уу.'); }
+      if (prof && prof.role === 'pending') {
+        await Cloud.signOut(); toggleStaffRegister(role, false);
+        toast('Бүртгэл үүссэн. Системийн админ зөвшөөрсний дараа нэвтэрнэ үү.', 'info'); return;
       }
       if (!prof || prof.role !== role) {
         await Cloud.signOut();
@@ -201,6 +230,7 @@ const App = (() => {
     const sess = getSession(), back = '#' + (sess ? PORTAL_OF[sess.role] : 'home');
     await Cloud.signOut();
     Object.assign(state, { requests: [], harvests: [], inspections: [], alerts: [], chat: [] }); save();
+    sa.users = []; sa.stats = {}; sa.loaded = false;
     ui.pending = null; ui.selReq = null;
     if (location.hash === back) route(); else location.hash = back;
     toast('Системээс гарлаа.', 'info');
@@ -254,7 +284,97 @@ const App = (() => {
   }
   function render() {
     ({ home: renderHome, owner: renderOwner, advisor: renderAdvisor, agronomist: renderAgronomist,
-       admin: renderAdmin, learning: renderLearning, chatbot: renderChat })[ui.route]();
+       admin: renderAdmin, sysadmin: renderSysadmin, learning: renderLearning, chatbot: renderChat })[ui.route]();
+  }
+
+  // ------------------------------------------------------------ SYSTEM ADMIN
+  const sa = { users: [], stats: {}, loaded: false };
+  async function refreshSysadmin(silent) {
+    try { [sa.users, sa.stats] = await Promise.all([Cloud.adminUsers(), Cloud.adminStats()]); sa.loaded = true; if (!silent) toast('Мэдээлэл шинэчлэгдлээ.', 'info'); }
+    catch (err) { toast('Админ мэдээлэл татаж чадсангүй: ' + err.message, 'error'); }
+    if (ui.route === 'sysadmin') drawSysadmin();
+  }
+  function renderSysadmin() {
+    $('sa-greet').textContent = `Сайн байна уу, ${(Cloud.profile && Cloud.profile.full_name) || 'Админ'}`;
+    drawSysadmin();
+    refreshSysadmin(true);
+  }
+  const fmtDate = (t) => t ? new Date(t).toLocaleDateString('mn-MN', { year: 'numeric', month: '2-digit', day: '2-digit' }) : '—';
+  function drawSysadmin() {
+    const st = sa.stats || {}, br = st.by_role || {};
+    const kpis = [['Нийт хэрэглэгч', st.users, 'fa-users', 'text-slate-700'], ['Хүлэмж эрхлэгч', br.owner || 0, 'fa-user', 'text-brand-700'],
+      ['Ажилтан', (br.advisor || 0) + (br.agronomist || 0) + (br.admin || 0), 'fa-id-badge', 'text-sky-700'], ['Хүлээгдэж буй', br.pending || 0, 'fa-user-clock', 'text-amber-600'],
+      ['Нийт хүсэлт', st.requests, 'fa-inbox', 'text-slate-700'], ['Хариугүй (24ц+)', st.req_late, 'fa-triangle-exclamation', 'text-red-600'],
+      ['Шинэ хүсэлт', st.req_new, 'fa-envelope', 'text-red-600'], ['Агрономичид', st.req_expert, 'fa-microscope', 'text-purple-700'],
+      ['Хариулсан', st.req_answered, 'fa-check-double', 'text-brand-700'], ['Тусалсан / үгүй', `${st.helpful ?? 0} / ${st.unhelpful ?? 0}`, 'fa-heart', 'text-rose-600'],
+      ['Мэдлэгийн сан', st.kb, 'fa-book', 'text-slate-700'], ['Хаагдсан', st.blocked, 'fa-ban', 'text-slate-500']];
+    $('sa-kpis').innerHTML = kpis.map(([l, v, ic, c]) => `
+      <div class="card p-4"><div class="flex items-center justify-between gap-2"><span class="text-xs font-bold text-slate-500">${l}</span><i class="fa-solid ${ic} ${c}"></i></div>
+      <span class="text-2xl font-extrabold text-slate-900">${sa.loaded ? esc(v ?? 0) : '…'}</span></div>`).join('');
+    const pend = sa.users.filter(u => u.role === 'pending' && !u.blocked);
+    $('sa-pending-card').classList.toggle('hidden', !pend.length);
+    $('sa-pending-count').textContent = pend.length;
+    $('sa-pending').innerHTML = pend.map(u => `
+      <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2">
+        <div class="font-extrabold text-slate-900">${esc(u.full_name || '(нэргүй)')}</div>
+        <div class="text-xs text-slate-600 break-all"><i class="fa-solid fa-envelope mr-1"></i>${esc(u.email)}</div>
+        <div class="text-xs text-slate-600">Хүссэн эрх: <strong>${esc(ROLE_LABEL[u.requested_role] || u.requested_role || '—')}</strong> • ${fmtDate(u.created_at)}</div>
+        <div class="flex gap-2 pt-1">
+          ${u.requested_role && u.requested_role !== 'superadmin' ? `<button onclick="App.saApprove('${u.id}')" class="flex-1 bg-brand-600 hover:bg-brand-700 text-white font-bold py-2 rounded-xl text-xs"><i class="fa-solid fa-check mr-1"></i> Зөвшөөрөх</button>`
+            : '<span class="flex-1 text-[11px] text-slate-500">Системийн админ эрхийг зөвхөн SQL-ээр олгоно.</span>'}
+          <button onclick="App.saBlock('${u.id}', true)" class="flex-1 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold py-2 rounded-xl text-xs"><i class="fa-solid fa-xmark mr-1"></i> Татгалзах</button>
+        </div>
+      </div>`).join('');
+    renderSaUsers();
+  }
+  function renderSaUsers() {
+    const q = ($('sa-search').value || '').trim().toLowerCase(), f = $('sa-filter').value, me = Cloud.profile && Cloud.profile.id;
+    const list = sa.users.filter(u => (!f || (f === 'blocked' ? u.blocked : u.role === f))
+      && (!q || [u.full_name, u.phone, u.email, u.code, u.soum].join(' ').toLowerCase().includes(q)));
+    $('sa-user-count').textContent = `${list.length} / ${sa.users.length}`;
+    const isPhone = (e) => /@phone\./.test(e || '');
+    $('sa-users').innerHTML = list.length ? list.map(u => {
+      const self = u.id === me, locked = self || u.role === 'superadmin';
+      const roleSel = locked ? `<span class="text-xs font-bold px-2 py-1 rounded-lg bg-rose-100 text-rose-800">${esc(ROLE_LABEL[u.role])}</span>`
+        : `<select onchange="App.saSetRole('${u.id}', this.value)" aria-label="Эрх" class="input text-xs py-1.5 w-40">${['owner', 'advisor', 'agronomist', 'admin'].concat(u.role === 'pending' ? ['pending'] : [])
+            .map(r => `<option value="${r}" ${r === u.role ? 'selected' : ''} ${r === 'pending' ? 'disabled' : ''}>${ROLE_LABEL[r]}</option>`).join('')}</select>`;
+      return `<tr class="${u.blocked ? 'bg-slate-50 text-slate-400' : ''}">
+        <td class="py-3 px-3"><div class="font-bold ${u.blocked ? 'line-through' : 'text-slate-900'}">${esc(u.full_name || '(нэргүй)')}${self ? ' <span class="text-[10px] font-bold text-rose-600">(Та)</span>' : ''}</div>
+          <div class="text-[11px] text-slate-500">Бүртгэсэн: ${fmtDate(u.created_at)}</div></td>
+        <td class="py-3 px-3 text-xs">${u.phone ? `<div><i class="fa-solid fa-phone mr-1 text-slate-400"></i>${esc(u.phone)}</div>` : ''}${isPhone(u.email) ? '' : `<div class="break-all"><i class="fa-solid fa-envelope mr-1 text-slate-400"></i>${esc(u.email)}</div>`}</td>
+        <td class="py-3 px-3 text-xs">${esc(u.soum || '—')}${u.code ? `<div class="font-bold text-slate-700">${esc(u.code)}</div>` : ''}</td>
+        <td class="py-3 px-3">${roleSel}${u.blocked ? '<div class="text-[11px] font-bold text-red-600 mt-1">Хаагдсан</div>' : ''}</td>
+        <td class="py-3 px-3 text-xs">${u.last_sign_in_at ? timeAgo(new Date(u.last_sign_in_at).getTime()) : '—'}</td>
+        <td class="py-3 px-3 text-right whitespace-nowrap">
+          <button onclick="App.saEdit('${u.id}')" class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-600" title="Засах" aria-label="Засах"><i class="fa-solid fa-pen text-xs"></i></button>
+          ${locked ? '' : `<button onclick="App.saBlock('${u.id}', ${!u.blocked})" class="px-2.5 py-1.5 rounded-lg text-xs font-bold ${u.blocked ? 'bg-brand-50 text-brand-700 hover:bg-brand-100' : 'bg-red-50 text-red-700 hover:bg-red-100'}">${u.blocked ? 'Нээх' : 'Хаах'}</button>`}
+        </td></tr>`;
+    }).join('') : '<tr><td colspan="6" class="py-8 text-center text-slate-500">Хэрэглэгч олдсонгүй.</td></tr>';
+  }
+  async function saAction(promise, msg) {
+    try { await promise; toast(msg, 'success'); } catch (err) { toast(err.message, 'error'); }
+    await refreshSysadmin(true);
+  }
+  function saApprove(id) {
+    const u = sa.users.find(x => x.id === id); if (!u) return;
+    saAction(Cloud.adminSetRole(id, u.requested_role), `${u.full_name || u.email} — ${ROLE_LABEL[u.requested_role]} эрх олгогдлоо.`);
+  }
+  function saSetRole(id, role) {
+    const u = sa.users.find(x => x.id === id);
+    saAction(Cloud.adminSetRole(id, role), `${(u && u.full_name) || 'Хэрэглэгч'} — ${ROLE_LABEL[role]} болгов.`);
+  }
+  function saBlock(id, blocked) {
+    const u = sa.users.find(x => x.id === id);
+    saAction(Cloud.adminSetBlocked(id, blocked), `${(u && (u.full_name || u.email)) || 'Хэрэглэгч'} ${blocked ? 'хаагдлаа' : 'дахин нээгдлээ'}.`);
+  }
+  function saEdit(id) {
+    const u = sa.users.find(x => x.id === id); if (!u) return;
+    $('sa-edit-id').value = id; $('sa-edit-name').value = u.full_name || ''; $('sa-edit-phone').value = u.phone || ''; $('sa-edit-soum').value = u.soum || '';
+    openModal('modal-sa-edit');
+  }
+  function saveSaEdit(e) {
+    e.preventDefault(); closeModal('modal-sa-edit');
+    saAction(Cloud.adminUpdateProfile($('sa-edit-id').value, $('sa-edit-name').value.trim(), $('sa-edit-phone').value.replace(/\D/g, ''), $('sa-edit-soum').value.trim()), 'Мэдээлэл хадгалагдлаа.');
   }
 
   // ------------------------------------------------------------ KNOWLEDGE SEARCH
@@ -287,6 +407,7 @@ const App = (() => {
     $('home-title').textContent = PORTAL_TEXT[p][0];
     $('home-lead').textContent = PORTAL_TEXT[p][1];
     $('staff-hint').classList.toggle('hidden', p === 'owner');
+    if (ui.staffRegister) toggleStaffRegister(p, false);
     $('home-howto').classList.toggle('hidden', p !== 'owner');
     $('header-sub').textContent = p === 'owner' ? 'Зөвлөх үйлчилгээний PWA' : PORTAL_TEXT[p][0];
   }
@@ -1142,7 +1263,8 @@ const App = (() => {
     Cloud.client.auth.onAuthStateChange((ev) => {
       if (ev === 'SIGNED_OUT' && getSession()) { Cloud.loadProfile().then(route); }
     });
-    window.addEventListener('focus', () => { if (getSession() && ['owner', 'advisor', 'agronomist', 'admin'].includes(ui.route)) refreshData().then(render); });
+    window.addEventListener('focus', () => { if (getSession() && ['owner', 'advisor', 'agronomist', 'admin'].includes(ui.route)) refreshData().then(render);
+      else if (ui.route === 'sysadmin') refreshSysadmin(true); });
     route();
     // Цаг тутам "x минутын өмнө" шинэчлэх
     setInterval(() => { if (!document.querySelector('.modal.flex') && ['owner', 'advisor'].includes(ui.route)) render(); }, 60000);
@@ -1150,7 +1272,8 @@ const App = (() => {
   document.addEventListener('DOMContentLoaded', init);
 
   return {
-    toast, openModal, closeModal, toggleOffline, login, logout, toggleOwnerRegister,
+    toast, openModal, closeModal, toggleOffline, login, logout, toggleOwnerRegister, toggleStaffRegister,
+    refreshSysadmin, renderSaUsers, saApprove, saSetRole, saBlock, saEdit, saveSaEdit,
     switchOwnerTab, rateAdvice, attachRequestPhoto, toggleVoiceRecord, submitNewAdviceRequest, addHarvest, deleteHarvest,
     filterAdvisor, selectAdvisorRequest, forwardToAgronomist, sendFinalAdvice, useKbSuggestion, openInspection, submitInspection,
     submitAgronomistOpinion, insertText, renderAgroKb, setKbCat, openKbEditor, saveKb, deleteKb,

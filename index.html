@@ -104,7 +104,13 @@
             <input id="login-advisor-email" type="email" required class="input text-base" autocomplete="username">
             <label class="block text-xs font-bold text-slate-700" for="login-advisor">Нууц үг</label>
             <input id="login-advisor" type="password" required class="input text-base" autocomplete="current-password">
+            <div class="staff-reg hidden space-y-3">
+              <label class="block text-xs font-bold text-slate-700" for="reg-advisor-name">Овог нэр</label>
+              <input id="reg-advisor-name" type="text" maxlength="60" class="input text-base" autocomplete="name">
+              <p class="text-[11px] text-slate-500">Нууц үг 8-аас дээш тэмдэгт. Бүртгүүлсний дараа системийн админ зөвшөөрнө.</p>
+            </div>
             <button class="w-full py-3 text-sm font-bold rounded-xl bg-sky-600 hover:bg-sky-700 text-white shadow transition"><i class="fa-solid fa-right-to-bracket mr-1"></i> Зөвлөхөөр нэвтрэх</button>
+            <button type="button" onclick="App.toggleStaffRegister('advisor')" class="staff-reg-btn w-full text-xs font-bold text-slate-600 hover:underline">Бүртгэлгүй бол энд дарж хүсэлт илгээнэ үү</button>
           </form>
           <form data-portal="agronomist" onsubmit="App.login(event, 'agronomist')" class="card p-5 border-2 border-purple-200 space-y-3">
             <div class="flex items-center gap-3"><span class="w-12 h-12 rounded-xl bg-purple-600 text-white flex items-center justify-center text-xl"><i class="fa-solid fa-microscope"></i></span>
@@ -113,7 +119,13 @@
             <input id="login-agronomist-email" type="email" required class="input text-base" autocomplete="username">
             <label class="block text-xs font-bold text-slate-700" for="login-agronomist">Нууц үг</label>
             <input id="login-agronomist" type="password" required class="input text-base" autocomplete="current-password">
+            <div class="staff-reg hidden space-y-3">
+              <label class="block text-xs font-bold text-slate-700" for="reg-agronomist-name">Овог нэр</label>
+              <input id="reg-agronomist-name" type="text" maxlength="60" class="input text-base" autocomplete="name">
+              <p class="text-[11px] text-slate-500">Нууц үг 8-аас дээш тэмдэгт. Бүртгүүлсний дараа системийн админ зөвшөөрнө.</p>
+            </div>
             <button class="w-full py-3 text-sm font-bold rounded-xl bg-purple-600 hover:bg-purple-700 text-white shadow transition"><i class="fa-solid fa-right-to-bracket mr-1"></i> Агрономичоор нэвтрэх</button>
+            <button type="button" onclick="App.toggleStaffRegister('agronomist')" class="staff-reg-btn w-full text-xs font-bold text-slate-600 hover:underline">Бүртгэлгүй бол энд дарж хүсэлт илгээнэ үү</button>
           </form>
           <form data-portal="admin" onsubmit="App.login(event, 'admin')" class="card p-5 border-2 border-amber-200 space-y-3">
             <div class="flex items-center gap-3"><span class="w-12 h-12 rounded-xl bg-amber-500 text-white flex items-center justify-center text-xl"><i class="fa-solid fa-chart-pie"></i></span>
@@ -122,7 +134,28 @@
             <input id="login-admin-email" type="email" required class="input text-base" autocomplete="username">
             <label class="block text-xs font-bold text-slate-700" for="login-admin">Нууц үг</label>
             <input id="login-admin" type="password" required class="input text-base" autocomplete="current-password">
+            <div class="staff-reg hidden space-y-3">
+              <label class="block text-xs font-bold text-slate-700" for="reg-admin-name">Овог нэр</label>
+              <input id="reg-admin-name" type="text" maxlength="60" class="input text-base" autocomplete="name">
+              <p class="text-[11px] text-slate-500">Нууц үг 8-аас дээш тэмдэгт. Бүртгүүлсний дараа системийн админ зөвшөөрнө.</p>
+            </div>
             <button class="w-full py-3 text-sm font-bold rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 shadow transition"><i class="fa-solid fa-right-to-bracket mr-1"></i> Хяналтаар нэвтрэх</button>
+            <button type="button" onclick="App.toggleStaffRegister('admin')" class="staff-reg-btn w-full text-xs font-bold text-slate-600 hover:underline">Бүртгэлгүй бол энд дарж хүсэлт илгээнэ үү</button>
+          </form>
+          <form data-portal="superadmin" onsubmit="App.login(event, 'superadmin')" class="card p-5 border-2 border-rose-200 space-y-3">
+            <div class="flex items-center gap-3"><span class="w-12 h-12 rounded-xl bg-rose-600 text-white flex items-center justify-center text-xl"><i class="fa-solid fa-user-shield"></i></span>
+              <div><h3 class="font-extrabold text-slate-900">Системийн админ</h3><p class="text-xs text-slate-500">Хэрэглэгч, эрх, системийн удирдлага</p></div></div>
+            <label class="block text-xs font-bold text-slate-700" for="login-superadmin-email">Имэйл</label>
+            <input id="login-superadmin-email" type="email" required class="input text-base" autocomplete="username">
+            <label class="block text-xs font-bold text-slate-700" for="login-superadmin">Нууц үг</label>
+            <input id="login-superadmin" type="password" required class="input text-base" autocomplete="current-password">
+            <div class="staff-reg hidden space-y-3">
+              <label class="block text-xs font-bold text-slate-700" for="reg-superadmin-name">Овог нэр</label>
+              <input id="reg-superadmin-name" type="text" maxlength="60" class="input text-base" autocomplete="name">
+              <p class="text-[11px] text-slate-500">Нууц үг 8-аас дээш тэмдэгт. Бүртгүүлсний дараа системийн админ зөвшөөрнө.</p>
+            </div>
+            <button class="w-full py-3 text-sm font-bold rounded-xl bg-rose-600 hover:bg-rose-700 text-white shadow transition"><i class="fa-solid fa-right-to-bracket mr-1"></i> Админаар нэвтрэх</button>
+            <button type="button" onclick="App.toggleStaffRegister('superadmin')" class="staff-reg-btn w-full text-xs font-bold text-slate-600 hover:underline">Бүртгэлгүй бол энд дарж хүсэлт илгээнэ үү</button>
           </form>
         </div>
       </div>
@@ -353,6 +386,51 @@
             <div class="flex flex-wrap gap-1.5" id="agro-kb-cats"></div>
             <div id="agro-kb-list" class="space-y-2.5 max-h-[620px] overflow-y-auto pr-1"></div>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- СИСТЕМИЙН АДМИН                                                        -->
+    <!-- ===================================================================== -->
+    <section id="view-sysadmin" class="view hidden space-y-5">
+      <div class="card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center text-xl"><i class="fa-solid fa-user-shield"></i></div>
+          <div>
+            <span class="bg-rose-100 text-rose-800 text-xs font-bold px-2.5 py-1 rounded-lg">Системийн админ</span>
+            <h2 id="sa-greet" class="text-xl font-extrabold text-slate-900 mt-1"></h2>
+          </div>
+        </div>
+        <button onclick="App.refreshSysadmin()" class="bg-slate-900 hover:bg-slate-700 text-white font-bold px-4 py-2.5 rounded-xl text-sm flex items-center justify-center gap-2"><i class="fa-solid fa-rotate"></i> Шинэчлэх</button>
+      </div>
+
+      <div id="sa-kpis" class="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-6 gap-3"></div>
+
+      <div id="sa-pending-card" class="card p-4 sm:p-5 border-2 border-amber-300 hidden">
+        <h3 class="font-extrabold text-slate-900 mb-3"><i class="fa-solid fa-user-clock text-amber-600 mr-1.5"></i> Зөвшөөрөл хүлээж буй ажилтан <span id="sa-pending-count" class="ml-1 text-xs font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-md"></span></h3>
+        <div id="sa-pending" class="grid md:grid-cols-2 xl:grid-cols-3 gap-3"></div>
+      </div>
+
+      <div class="card p-4 sm:p-5">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
+          <h3 class="font-extrabold text-slate-900"><i class="fa-solid fa-users-gear text-slate-600 mr-1.5"></i> Хэрэглэгчид <span id="sa-user-count" class="ml-1 text-xs font-bold bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md"></span></h3>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input id="sa-search" type="search" oninput="App.renderSaUsers()" placeholder="Нэр, утас, имэйл, код..." class="input text-sm sm:w-64">
+            <select id="sa-filter" onchange="App.renderSaUsers()" class="input text-sm sm:w-48">
+              <option value="">Бүх эрх</option><option value="owner">Хүлэмж эрхлэгч</option><option value="advisor">Зөвлөх</option>
+              <option value="agronomist">Агрономич</option><option value="admin">Аймгийн хяналт</option><option value="superadmin">Системийн админ</option>
+              <option value="pending">Хүлээгдэж буй</option><option value="blocked">Хаагдсан</option>
+            </select>
+          </div>
+        </div>
+        <div class="overflow-x-auto -mx-4 sm:mx-0">
+          <table class="w-full text-sm min-w-[860px]">
+            <thead><tr class="text-left text-xs uppercase tracking-wider text-slate-500 border-b border-slate-200">
+              <th class="py-2.5 px-3">Хэрэглэгч</th><th class="py-2.5 px-3">Холбоо барих</th><th class="py-2.5 px-3">Сум / код</th>
+              <th class="py-2.5 px-3">Эрх</th><th class="py-2.5 px-3">Сүүлд нэвтэрсэн</th><th class="py-2.5 px-3 text-right">Үйлдэл</th></tr></thead>
+            <tbody id="sa-users" class="divide-y divide-slate-100"></tbody>
+          </table>
         </div>
       </div>
     </section>
@@ -686,6 +764,21 @@
         <button onclick="window.print()" class="btn-primary flex-1 py-3 text-sm"><i class="fa-solid fa-print mr-1"></i>Хэвлэх / PDF</button>
       </div>
     </div>
+  </div>
+
+  <div id="modal-sa-edit" class="modal fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <form onsubmit="App.saveSaEdit(event)" class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-3 fade-in">
+      <div class="flex items-center justify-between"><h3 class="text-lg font-extrabold text-slate-900">Хэрэглэгчийн мэдээлэл засах</h3>
+        <button type="button" onclick="App.closeModal('modal-sa-edit')" class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-600" aria-label="Хаах"><i class="fa-solid fa-xmark"></i></button></div>
+      <input type="hidden" id="sa-edit-id">
+      <label class="block text-xs font-bold text-slate-700" for="sa-edit-name">Овог нэр</label>
+      <input id="sa-edit-name" type="text" maxlength="60" class="input text-base">
+      <label class="block text-xs font-bold text-slate-700" for="sa-edit-phone">Утас</label>
+      <input id="sa-edit-phone" type="tel" maxlength="12" class="input text-base">
+      <label class="block text-xs font-bold text-slate-700" for="sa-edit-soum">Сум, баг</label>
+      <input id="sa-edit-soum" type="text" maxlength="60" class="input text-base">
+      <button class="btn-primary w-full py-3 text-sm"><i class="fa-solid fa-floppy-disk mr-1"></i> Хадгалах</button>
+    </form>
   </div>
 
   <div id="modal-chat-settings" class="modal fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">

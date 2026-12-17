@@ -60,6 +60,12 @@ const Cloud = (() => {
     if (!res.session) throw new Error('Бүртгэл үүссэн ч нэвтэрч чадсангүй. Supabase-ийн «Confirm email» тохиргоог унтраана уу.');
     return loadProfile();
   }
+  async function signUpStaff(email, password, fullName, role) {
+    const res = check(await sb.auth.signUp({ email: email.trim(), password,
+      options: { data: { full_name: fullName, staff_request: role } } }));
+    if (!res.session) throw new Error('Бүртгэл үүссэн ч нэвтэрч чадсангүй.');
+    return loadProfile();
+  }
   async function signInStaff(email, password) {
     check(await sb.auth.signInWithPassword({ email: email.trim(), password }));
     return loadProfile();
@@ -103,11 +109,17 @@ const Cloud = (() => {
     async addInspection(i) { check(await sb.from('inspections').insert({ id: i.id, code: i.code, status: i.status, note: i.note, gps: i.gps })); },
     async addAlert(a) { check(await sb.from('alerts').insert({ id: a.id, type: a.type, soum: a.soum, text: a.text })); },
     async saveKb(k) { check(await sb.from('kb').upsert(toKb(k))); },
-    async deleteKb(id) { check(await sb.from('kb').delete().eq('id', id)); }
+    async deleteKb(id) { check(await sb.from('kb').delete().eq('id', id)); },
+    // Системийн админ
+    async adminUsers() { return check(await sb.rpc('admin_list_users')) || []; },
+    async adminStats() { return check(await sb.rpc('admin_stats')) || {}; },
+    async adminSetRole(id, role) { check(await sb.rpc('admin_set_role', { p_id: id, p_role: role })); },
+    async adminSetBlocked(id, blocked) { check(await sb.rpc('admin_set_blocked', { p_id: id, p_blocked: blocked })); },
+    async adminUpdateProfile(id, name, phone, soum) { check(await sb.rpc('admin_update_profile', { p_id: id, p_name: name, p_phone: phone, p_soum: soum })); }
   };
 
   return {
-    client: sb, newId, loadProfile, signInOwner, signUpOwner, signInStaff, signOut, loadAll,
+    client: sb, newId, loadProfile, signInOwner, signUpOwner, signUpStaff, signInStaff, signOut, loadAll,
     get profile() { return profile; }, ...api
   };
 })();
