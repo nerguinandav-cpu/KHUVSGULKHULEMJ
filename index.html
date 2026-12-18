@@ -74,9 +74,9 @@
     <!-- НҮҮР ХУУДАС                                                           -->
     <!-- ===================================================================== -->
     <section id="view-home" class="view hidden space-y-8">
-      <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-900 via-brand-800 to-brand-700 text-white p-6 sm:p-10">
-        <div class="absolute -right-10 -top-10 w-64 h-64 rounded-full bg-white/5"></div>
-        <div class="absolute right-24 -bottom-16 w-48 h-48 rounded-full bg-white/5"></div>
+      <div id="home-hero" class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-900 via-brand-800 to-brand-700 text-white p-6 sm:p-10 sm:min-h-[260px]">
+        <div class="hero-deco absolute -right-10 -top-10 w-64 h-64 rounded-full bg-white/5"></div>
+        <div class="hero-deco absolute right-24 -bottom-16 w-48 h-48 rounded-full bg-white/5"></div>
         <div class="relative max-w-2xl">
           <span class="inline-flex items-center gap-2 text-xs font-bold bg-white/15 px-3 py-1 rounded-full"><i class="fa-solid fa-location-dot"></i> Хөвсгөл аймаг • 24 сум</span>
           <h1 id="home-title" class="text-2xl sm:text-4xl font-extrabold tracking-tight mt-3 sm:mt-4 leading-tight">Хүлэмжийн зөвлөх үйлчилгээ</h1>
@@ -415,6 +415,13 @@
         </div>
       </div>
           <div class="post-slot"></div>
+          <div class="img-slot">
+      <div id="img-manager" class="card p-5">
+        <h3 class="font-bold text-base text-slate-900"><i class="fa-regular fa-images text-brand-600 mr-1.5"></i>Сайтын зураг</h3>
+        <p class="text-sm text-slate-500 mt-1 mb-4">Нүүр хуудас болон сургалтын модулийн зургийг энд оруулж, солино. Зургийг автоматаар шахаж жижигрүүлнэ. Бүх хэрэглэгчид шууд харагдана.</p>
+        <div id="img-manager-list" class="grid lg:grid-cols-2 gap-3"></div>
+      </div>
+      </div>
     </section>
 
     <!-- ===================================================================== -->
@@ -460,6 +467,7 @@
           </table>
         </div>
       </div>
+          <div class="img-slot"></div>
     </section>
 
     <!-- ===================================================================== -->
@@ -557,6 +565,7 @@
         </div>
       </div>
           <div class="post-slot"></div>
+          <div class="img-slot"></div>
     </section>
 
     <!-- ===================================================================== -->

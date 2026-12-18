@@ -123,6 +123,16 @@ const Cloud = (() => {
       return fromBoard(row);
     },
     async deleteBoard(id) { check(await sb.from('board').delete().eq('id', id)); },
+    // Сайтын зураг: нэвтрээгүй үед ч уншина
+    async loadSiteImages() {
+      const r = await sb.from('site_images').select('key, photo_url');
+      if (r.error) return null;
+      return Object.fromEntries(r.data.filter(x => x.photo_url).map(x => [x.key, x.photo_url]));
+    },
+    async setSiteImage(key, url) {
+      check(await sb.from('site_images').upsert({ key, photo_url: url, updated_by: (profile && profile.full_name) || '', updated_at: new Date().toISOString() }));
+    },
+    async removeSiteImage(key) { check(await sb.from('site_images').delete().eq('key', key)); },
     async saveKb(k) { check(await sb.from('kb').upsert(toKb(k))); },
     async deleteKb(id) { check(await sb.from('kb').delete().eq('id', id)); },
     // Системийн админ

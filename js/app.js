@@ -10,14 +10,14 @@ const App = (() => {
   function freshState() {
     return {
       requests: [], harvests: [], inspections: [], alerts: [], kb: clone(SEED.kb), queue: [], board: [], advisors: [],
-      tasksDone: {}, weather: null,
+      tasksDone: {}, weather: null, siteImages: {},
       learning: { done: {}, quizBest: null, offline: false },
       chat: [], settings: { apiUrl: '' }
     };
   }
   let state;
   // Төхөөрөмж дээр зөвхөн сургалтын явц, чат, тохиргоог хадгална. Бусад өгөгдөл серверээс ирнэ.
-  const LOCAL_KEYS = ['learning', 'chat', 'settings', 'queue', 'tasksDone', 'weather'];
+  const LOCAL_KEYS = ['learning', 'chat', 'settings', 'queue', 'tasksDone', 'weather', 'siteImages'];
   const pickLocal = (o) => Object.fromEntries(LOCAL_KEYS.filter(k => k in (o || {})).map(k => [k, o[k]]));
   try { state = Object.assign(freshState(), pickLocal(JSON.parse(localStorage.getItem(STORE_KEY) || 'null'))); }
   catch (e) { state = freshState(); }
@@ -314,6 +314,7 @@ const App = (() => {
     if (ui.route === 'sysadmin') drawSysadmin();
   }
   function renderSysadmin() {
+    mountImgManager('sysadmin');
     $('sa-greet').textContent = `Сайн байна уу, ${(Cloud.profile && Cloud.profile.full_name) || 'Админ'}`;
     drawSysadmin();
     refreshSysadmin(true);
@@ -834,6 +835,62 @@ const App = (() => {
     $('owner-board').innerHTML = [eventCard, priceCard, advCard, harvCard, buyerCard, storyCard].join('');
   }
 
+  // ------------------------------------------------------------ САЙТЫН ЗУРАГ (нүүр, сургалтын модуль)
+  const siteImg = (key) => (state.siteImages || {})[key] || '';
+  function renderHero() {
+    const el = $('home-hero'), url = siteImg('hero');
+    if (!el) return;
+    el.style.backgroundImage = url ? `linear-gradient(90deg, rgba(5,46,22,.92) 0%, rgba(5,46,22,.75) 45%, rgba(5,46,22,.25) 100%), url("${url}")` : '';
+    el.style.backgroundSize = url ? 'cover' : ''; el.style.backgroundPosition = url ? 'center' : '';
+    el.querySelectorAll('.hero-deco').forEach(d => d.classList.toggle('hidden', !!url));
+  }
+  async function loadSiteImages() {
+    const imgs = await Cloud.loadSiteImages().catch(() => null);
+    if (!imgs) return;
+    state.siteImages = imgs; save(); renderHero();
+    if (ui.route === 'learning') renderLearning();
+    if ($('img-manager') && !$('img-manager').closest('.hidden')) renderImgManager();
+  }
+  function imgSlots() {
+    return [['hero', 'Нүүр / нэвтрэх хуудас', 'Хүлэмжийн ерөнхий, тод зураг. Хэвтээ зураг хамгийн сайн.']]
+      .concat(SEED.modules.map((m, i) => ['module:' + m.id, `Модуль ${i + 1}: ${m.title}`, 'Сургалтын модулийн толгой зураг']));
+  }
+  function renderImgManager() {
+    $('img-manager-list').innerHTML = imgSlots().map(([key, label, hint]) => { const url = siteImg(key); return `
+      <div class="flex items-center gap-3 p-3 rounded-xl border border-slate-200 bg-white">
+        ${url ? `<img src="${url}" alt="" class="w-24 h-16 rounded-lg object-cover border border-slate-200 shrink-0">` : '<span class="w-24 h-16 rounded-lg bg-slate-100 text-slate-400 flex items-center justify-center text-xl shrink-0"><i class="fa-regular fa-image"></i></span>'}
+        <div class="flex-1 min-w-0"><p class="font-bold text-sm text-slate-900 truncate">${esc(label)}</p><p class="text-xs text-slate-500">${url ? '<i class="fa-solid fa-check text-brand-600 mr-1"></i>Зурагтай' : esc(hint)}</p></div>
+        <label class="cursor-pointer shrink-0 px-3 py-2 rounded-xl text-xs font-bold ${url ? 'bg-slate-100 hover:bg-slate-200 text-slate-800' : 'bg-brand-600 hover:bg-brand-700 text-white'}">
+          <i class="fa-solid fa-upload mr-1"></i>${url ? 'Солих' : 'Оруулах'}<input type="file" accept="image/*" class="hidden" onchange="App.uploadSiteImage('${key}', this)"></label>
+        ${url ? `<button onclick="App.removeSiteImage('${key}')" class="shrink-0 w-9 h-9 rounded-xl text-slate-400 hover:text-red-600 hover:bg-red-50" aria-label="Устгах"><i class="fa-solid fa-trash"></i></button>` : ''}
+      </div>`; }).join('');
+  }
+  function mountImgManager(view) {
+    const slot = document.querySelector(`#view-${view} .img-slot`), card = $('img-manager');
+    if (slot && card && card.parentElement !== slot) slot.appendChild(card);
+    renderImgManager();
+  }
+  async function uploadSiteImage(key, input) {
+    const f = input.files && input.files[0]; input.value = ''; if (!f) return;
+    try {
+      const { url, kb } = await compressImage(f, key === 'hero' ? 1600 : 1000, 0.75);
+      await Cloud.setSiteImage(key, url);
+      state.siteImages = Object.assign({}, state.siteImages, { [key]: url }); save();
+      renderImgManager(); renderHero();
+      toast(`Зураг хадгалагдлаа (${kb} KB). Бүх хэрэглэгчид харагдана.`, 'success');
+    } catch (err) {
+      toast('Хадгалж чадсангүй: ' + (err.message || err) + (/permission|row-level|schema cache|does not exist/i.test(err.message || '') ? ' (supabase/site_images.sql-ийг ажиллуулна уу)' : ''), 'error');
+    }
+  }
+  async function removeSiteImage(key) {
+    if (!confirm('Энэ зургийг устгах уу?')) return;
+    try {
+      await Cloud.removeSiteImage(key);
+      const next = Object.assign({}, state.siteImages); delete next[key]; state.siteImages = next; save();
+      renderImgManager(); renderHero(); toast('Зураг устгагдлаа.', 'success');
+    } catch (err) { toast('Устгаж чадсангүй: ' + err.message, 'error'); }
+  }
+
   // ------------------------------------------------------------ ЗӨВЛӨХ: САМБАРТ МЭДЭЭ ОРУУЛАХ
   const POST_KINDS = {
     news: ['fa-bullhorn', 'Зар мэдээ'], price: ['fa-tags', 'Захын үнэ'], buyer: ['fa-handshake', 'Худалдан авагч'], event: ['fa-newspaper', 'Цаг үеийн мэдээ'], story: ['fa-trophy', 'Туршлага']
@@ -1076,7 +1133,7 @@ const App = (() => {
   // ------------------------------------------------------------ AGRONOMIST
   function renderAgronomist() {
     $('agro-name').textContent = (Cloud.profile && Cloud.profile.full_name) || 'Агрономич';
-    mountPostCard('agronomist');
+    mountPostCard('agronomist'); mountImgManager('agronomist');
     const cases = state.requests.filter(r => r.status === 'expert');
     const pending = cases.filter(c => !c.expertOpinion);
     $('agro-case-count').textContent = `${pending.length} хүлээгдэж буй`;
@@ -1241,7 +1298,7 @@ const App = (() => {
   // ------------------------------------------------------------ ADMIN
   const usageColor = u => u >= 92 ? '#15803d' : u >= 88 ? '#eab308' : '#ef4444';
   function renderAdmin() {
-    mountPostCard('admin');
+    mountPostCard('admin'); mountImgManager('admin');
     const R = state.requests, rated = R.filter(r => r.helpful !== null);
     const success = rated.length ? (94.6 * 50 + rated.filter(r => r.helpful).length * 100) / (50 + rated.length) : 94.6;
     const kpis = [
@@ -1348,6 +1405,7 @@ const App = (() => {
       const d = m.lessons.filter((_, li) => state.learning.done[lessonKey(m.id, li)]).length, p = Math.round(d / m.lessons.length * 100);
       return `
         <div class="card p-4">
+          ${siteImg('module:' + m.id) ? `<img src="${siteImg('module:' + m.id)}" alt="${esc(m.title)}" loading="lazy" class="w-full h-36 sm:h-44 object-cover rounded-xl mb-3 border border-slate-200">` : ''}
           <div class="flex items-center gap-3">
             <div class="w-14 h-14 rounded-2xl ${p === 100 ? 'bg-brand-600 text-white' : 'bg-brand-50 text-brand-700'} flex items-center justify-center text-xl shrink-0"><i class="fa-solid ${p === 100 ? 'fa-check' : m.icon}"></i></div>
             <div class="flex-1 min-w-0">
@@ -1646,7 +1704,7 @@ const App = (() => {
   // ------------------------------------------------------------ INIT
   async function init() {
     $('chat-api-url').value = state.settings.apiUrl || '';
-    initPwa(); updateOfflineUi();
+    initPwa(); updateOfflineUi(); renderHero(); loadSiteImages();
     try { if (await Cloud.loadProfile()) await refreshData(); }
     catch (err) { toast('Сервертэй холбогдож чадсангүй: ' + err.message, 'error'); }
     window.addEventListener('hashchange', route);
@@ -1663,7 +1721,7 @@ const App = (() => {
   document.addEventListener('DOMContentLoaded', init);
 
   return {
-    toast, openModal, closeModal, toggleOffline, login, logout, toggleUserMenu, sendFeedback, toggleTask, toggleOwnerTab, suggestKbFromRequest, attachKbPhoto, clearKbPhoto, setPostKind, attachPostPhoto, clearPostPhoto, submitPost, deletePost, toggleOwnerRegister, toggleStaffRegister,
+    toast, openModal, closeModal, toggleOffline, login, logout, toggleUserMenu, sendFeedback, toggleTask, toggleOwnerTab, uploadSiteImage, removeSiteImage, suggestKbFromRequest, attachKbPhoto, clearKbPhoto, setPostKind, attachPostPhoto, clearPostPhoto, submitPost, deletePost, toggleOwnerRegister, toggleStaffRegister,
     refreshSysadmin, renderSaUsers, saApprove, saSetRole, saBlock, saEdit, saveSaEdit,
     switchOwnerTab, rateAdvice, attachRequestPhoto, toggleVoiceRecord, submitNewAdviceRequest, addHarvest, deleteHarvest,
     filterAdvisor, selectAdvisorRequest, forwardToAgronomist, sendFinalAdvice, useKbSuggestion, openInspection, submitInspection,
