@@ -31,6 +31,9 @@ const Cloud = (() => {
   const fromAlert = (a) => ({ id: Number(a.id), type: a.type, soum: a.soum, text: a.text, at: ms(a.created_at) });
   const fromKb = (k) => ({ id: Number(k.id), crop: k.crop, category: k.category, topic: k.topic, cause: k.cause, action: k.action,
     tags: k.tags || [], author: k.author, verified: k.verified, createdAt: ms(k.created_at) });
+  const fromBoard = (b) => ({ id: Number(b.id), kind: b.kind, title: b.title, body: b.body, crop: b.crop,
+    price: b.price === null ? null : Number(b.price), place: b.place, phone: b.phone, eventDate: b.event_date,
+    author: b.author, mine: b.created_by === (profile && profile.id), at: ms(b.created_at) });
   const toKb = (k) => ({ id: k.id, crop: k.crop, category: k.category || '', topic: k.topic, cause: k.cause || '', action: k.action || '',
     tags: k.tags || [], author: k.author || '', verified: k.verified !== false });
 
@@ -83,6 +86,9 @@ const Cloud = (() => {
     } else {
       jobs.push(q('requests').then(r => { out.requests = check(r).map(fromReq); }));
     }
+    // Самбар, зөвлөх: хүснэгт/функц хараахан үүсээгүй бол апп эвдрэхгүй, зүгээр хоосон харагдана
+    jobs.push(q('board').limit(200).then(r => { out.board = r.error ? [] : r.data.map(fromBoard); }, () => { out.board = []; }));
+    if (role === 'owner') jobs.push(sb.rpc('my_advisors').then(r => { out.advisors = r.error ? [] : (r.data || []); }, () => { out.advisors = []; }));
     if (role === 'owner' || role === 'admin') jobs.push(q('harvests').then(r => { out.harvests = check(r).map(fromHarvest); }));
     if (role === 'advisor' || role === 'admin') jobs.push(q('inspections').then(r => { out.inspections = check(r).map(fromInsp); }));
     await Promise.all(jobs);
@@ -108,6 +114,12 @@ const Cloud = (() => {
     async deleteHarvest(id) { check(await sb.from('harvests').delete().eq('id', id)); },
     async addInspection(i) { check(await sb.from('inspections').insert({ id: i.id, code: i.code, status: i.status, note: i.note, gps: i.gps })); },
     async addAlert(a) { check(await sb.from('alerts').insert({ id: a.id, type: a.type, soum: a.soum, text: a.text })); },
+    async addBoard(b) {
+      const row = check(await sb.from('board').insert({ id: b.id, kind: b.kind, title: b.title || '', body: b.body || '', crop: b.crop || '',
+        price: b.price ?? null, place: b.place || '', phone: b.phone || '', event_date: b.eventDate || null, author: b.author || '' }).select().single());
+      return fromBoard(row);
+    },
+    async deleteBoard(id) { check(await sb.from('board').delete().eq('id', id)); },
     async saveKb(k) { check(await sb.from('kb').upsert(toKb(k))); },
     async deleteKb(id) { check(await sb.from('kb').delete().eq('id', id)); },
     // Системийн админ

@@ -369,3 +369,5 @@ insert into public.kb (id, crop, category, topic, cause, action, tags, author) v
 on conflict (id) do nothing;
 
 select 'Бэлэн боллоо ✅' as result;
+
+-- Мэдээллийн самбар (board) болон my_advisors(): supabase/board.sql-ийг тусад нь ажиллуулна.

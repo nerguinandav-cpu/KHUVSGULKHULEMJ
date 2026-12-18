@@ -9,14 +9,15 @@ const App = (() => {
   const clone = (o) => JSON.parse(JSON.stringify(o));
   function freshState() {
     return {
-      requests: [], harvests: [], inspections: [], alerts: [], kb: clone(SEED.kb), queue: [],
+      requests: [], harvests: [], inspections: [], alerts: [], kb: clone(SEED.kb), queue: [], board: [], advisors: [],
+      tasksDone: {}, weather: null,
       learning: { done: {}, quizBest: null, offline: false },
       chat: [], settings: { apiUrl: '' }
     };
   }
   let state;
   // Төхөөрөмж дээр зөвхөн сургалтын явц, чат, тохиргоог хадгална. Бусад өгөгдөл серверээс ирнэ.
-  const LOCAL_KEYS = ['learning', 'chat', 'settings', 'queue'];
+  const LOCAL_KEYS = ['learning', 'chat', 'settings', 'queue', 'tasksDone', 'weather'];
   const pickLocal = (o) => Object.fromEntries(LOCAL_KEYS.filter(k => k in (o || {})).map(k => [k, o[k]]));
   try { state = Object.assign(freshState(), pickLocal(JSON.parse(localStorage.getItem(STORE_KEY) || 'null'))); }
   catch (e) { state = freshState(); }
@@ -232,7 +233,7 @@ const App = (() => {
   async function logout() {
     const sess = getSession(), back = '#' + (sess ? PORTAL_OF[sess.role] : 'home');
     await Cloud.signOut();
-    Object.assign(state, { requests: [], harvests: [], inspections: [], alerts: [], chat: [] }); save();
+    Object.assign(state, { requests: [], harvests: [], inspections: [], alerts: [], chat: [], board: [], advisors: [] }); save();
     sa.users = []; sa.stats = {}; sa.loaded = false;
     ui.pending = null; ui.selReq = null;
     if (location.hash === back) route(); else location.hash = back;
@@ -479,7 +480,7 @@ const App = (() => {
       : `<a href="#learning" class="block mt-3 text-sm font-bold text-brand-700"><i class="fa-solid fa-award mr-1"></i>Бүх хичээл дууссан — шалгалт өгөх →</a>`;
     if (!$('harvest-date').value) $('harvest-date').value = new Date().toISOString().slice(0, 10);
     switchOwnerTab(ui.ownerTab);
-    renderOwnerRequests(); renderHarvests(); renderCalendar();
+    renderOwnerRequests(); renderHarvests(); renderCalendar(); renderWeather(); renderOwnerBoard(); loadWeather();
   }
   function switchOwnerTab(tab) {
     ui.ownerTab = tab;
@@ -596,6 +597,7 @@ const App = (() => {
     const h = [...state.harvests].sort((a, b) => b.date.localeCompare(a.date));
     const total = h.reduce((s, x) => s + Number(x.kg), 0), sold = h.reduce((s, x) => s + Number(x.sold), 0);
     $('total-harvest-badge').textContent = `Нийт: ${+total.toFixed(1)} кг`;
+    if ($('owner-board') && ui.route === 'owner') renderOwnerBoard();
     const byCrop = {};
     h.forEach(x => byCrop[x.crop] = (byCrop[x.crop] || 0) + Number(x.kg));
     const max = Math.max(1, ...Object.values(byCrop));
@@ -656,15 +658,207 @@ const App = (() => {
         <h4 class="font-bold text-base text-slate-900">${c.title}</h4>
         <p class="text-sm text-slate-600 mt-1 leading-relaxed">${c.text}</p>
       </div>`; }).join('');
-    const now = items[0];
+    renderNowCard(items[0]);
+  }
+
+
+  // ------------------------------------------------------------ ЭРХЛЭГЧИЙН САМБАР
+  const fmtNum = (n) => Number(n || 0).toLocaleString('mn-MN', { maximumFractionDigits: 1 });
+  const fmtDay = (d) => { const x = new Date(d); return `${x.getMonth() + 1}-р сарын ${x.getDate()}`; };
+  const taskKey = (c, i) => `${new Date().getFullYear()}|${c.title}|${i}`;
+  function renderNowCard(c) {
+    const tasks = c.tasks || [], done = tasks.filter((_, i) => state.tasksDone[taskKey(c, i)]).length;
     $('owner-now').innerHTML = `
-      <button onclick="App.switchOwnerTab('calendar'); document.getElementById('owner-tabs').scrollIntoView({behavior:'smooth'})" class="tile w-full">
-        <span class="flex items-center justify-between gap-2"><span class="text-xs font-extrabold px-2 py-0.5 rounded text-white bg-brand-600"><i class="fa-solid fa-calendar-check mr-1"></i>Одоо хийх ажил</span>
-        <span class="text-xs font-semibold text-slate-500">${calRange(now)}</span></span>
-        <span class="block font-extrabold text-slate-900 mt-2">${now.title}</span>
-        <span class="block text-sm text-slate-600 mt-1 leading-relaxed">${now.text}</span>
-        <span class="block text-xs font-bold text-brand-700 mt-2">Бүтэн хуанли харах →</span>
-      </button>`;
+      <div class="card p-4">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-extrabold px-2 py-0.5 rounded text-white bg-brand-600 whitespace-nowrap"><i class="fa-solid fa-list-check mr-1"></i>Одоо хийх ажил</span>
+          <span class="text-xs font-semibold text-slate-500 text-right">${calRange(c)}</span>
+        </div>
+        <h3 class="font-extrabold text-slate-900 mt-2">${c.title}</h3>
+        <p class="text-sm text-slate-600 mt-1 leading-relaxed">${c.text}</p>
+        ${tasks.length ? `<div class="mt-3 space-y-1.5">${tasks.map((t, i) => { const ok = !!state.tasksDone[taskKey(c, i)]; return `
+          <label class="flex items-center gap-3 p-2.5 rounded-xl border ${ok ? 'bg-brand-50 border-brand-200' : 'bg-white border-slate-200'} cursor-pointer select-none">
+            <input type="checkbox" ${ok ? 'checked' : ''} onchange="App.toggleTask('${esc(c.title)}', ${i})" class="w-5 h-5 accent-green-600 shrink-0">
+            <span class="text-sm font-semibold ${ok ? 'text-slate-400 line-through' : 'text-slate-800'}">${esc(t)}</span></label>`; }).join('')}</div>
+          <p class="text-xs text-slate-500 mt-2">${done} / ${tasks.length} хийсэн</p>` : ''}
+        <button onclick="App.switchOwnerTab('calendar'); document.getElementById('owner-tabs').scrollIntoView({behavior:'smooth'})" class="mt-2 text-xs font-bold text-brand-700">Бүтэн хуанли харах →</button>
+      </div>`;
+  }
+  function toggleTask(title, i) {
+    const c = SEED.calendar.find(x => x.title === title); if (!c) return;
+    const k = taskKey(c, i);
+    if (state.tasksDone[k]) delete state.tasksDone[k]; else state.tasksDone[k] = Date.now();
+    save(); renderNowCard(c);
+  }
+
+  // Цаг агаар: Open-Meteo (түлхүүргүй). Сүүлийн мэдээг төхөөрөмж дээр хадгалж, интернэтгүй үед харуулна.
+  const WMO = (c) => c === 0 ? ['fa-sun', 'Цэлмэг'] : c <= 3 ? ['fa-cloud-sun', 'Багавтар үүлтэй'] : c <= 48 ? ['fa-smog', 'Манантай']
+    : c <= 67 ? ['fa-cloud-rain', 'Бороотой'] : c <= 77 ? ['fa-snowflake', 'Цастай'] : c <= 82 ? ['fa-cloud-showers-heavy', 'Аадар'] : c <= 86 ? ['fa-snowflake', 'Цасан шуурга'] : ['fa-cloud-bolt', 'Аянга'];
+  function weatherPlace() {
+    const soum = ((Cloud.profile && Cloud.profile.soum) || '').split(/[,\s]/)[0];
+    const known = SEED.weatherPlaces[soum];
+    return known ? { name: soum, ll: known } : { name: 'Мөрөн', ll: SEED.weatherPlaces['Мөрөн'], approx: soum && soum !== 'Мөрөн' };
+  }
+  async function loadWeather() {
+    const pl = weatherPlace(), w = state.weather;
+    if (w && w.place === pl.name && Date.now() - w.at < 30 * 60000) return;
+    if (isOffline()) return;
+    try {
+      const u = `https://api.open-meteo.com/v1/forecast?latitude=${pl.ll[0]}&longitude=${pl.ll[1]}&current=temperature_2m,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=Asia%2FUlaanbaatar&forecast_days=4&wind_speed_unit=ms`;
+      const d = await (await fetch(u)).json();
+      if (!d.current) return;
+      state.weather = { place: pl.name, at: Date.now(), now: d.current, daily: d.daily }; save();
+      if (ui.route === 'owner') renderWeather();
+    } catch (e) { /* сүлжээгүй: хуучин мэдээг үлдээнэ */ }
+  }
+  function renderWeather() {
+    const w = state.weather, pl = weatherPlace(), el = $('owner-weather');
+    if (!w) { el.innerHTML = `<div class="card p-4 text-sm text-slate-500"><i class="fa-solid fa-cloud mr-1"></i>Цаг агаарын мэдээ ачаалж байна...</div>`; return; }
+    const d = w.daily, [ic, txt] = WMO(w.now.weather_code);
+    const minNext = Math.min(...d.temperature_2m_min.slice(0, 3));
+    const warn = minNext <= -25 ? `Ойрын 3 хоногт ${Math.round(minNext)}°C хүртэл хүйтэрнэ. Хүлэмжийн хальс, дээврийн цасаа шалгаарай.`
+      : (new Date().getMonth() >= 3 && new Date().getMonth() <= 8 && minNext <= 0) ? `Шөнө ${Math.round(minNext)}°C хүйтэрнэ — ургамлаа хучаарай!` : '';
+    const dayName = (iso, i) => i === 0 ? 'Өнөөдөр' : i === 1 ? 'Маргааш' : ['Ням', 'Дав', 'Мяг', 'Лха', 'Пүр', 'Баа', 'Бям'][new Date(iso).getDay()];
+    el.innerHTML = `
+      <div class="card p-4">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-slate-500"><i class="fa-solid fa-location-dot mr-1"></i>${esc(w.place)}${pl.approx ? ' орчим' : ''} • ${timeAgo(w.at)}</span>
+          <span class="text-xs font-semibold text-slate-500">Салхи ${Math.round(w.now.wind_speed_10m)} м/с</span>
+        </div>
+        <div class="flex flex-wrap sm:flex-nowrap items-center gap-x-4 gap-y-3 mt-2">
+          <i class="fa-solid ${ic} text-4xl text-sky-500"></i>
+          <div><span class="text-4xl font-extrabold text-slate-900">${Math.round(w.now.temperature_2m)}°</span><span class="block text-sm font-semibold text-slate-600">${txt}</span></div>
+          <div class="w-full sm:w-auto sm:flex-1 grid grid-cols-3 gap-1.5 text-center">
+            ${d.time.slice(1, 4).map((t, i) => `<div class="bg-slate-50 rounded-xl py-1.5"><span class="block text-[11px] font-bold text-slate-500">${dayName(t, i + 1)}</span>
+              <i class="fa-solid ${WMO(d.weather_code[i + 1])[0]} text-slate-500 text-sm"></i>
+              <span class="block text-xs font-extrabold text-slate-800">${Math.round(d.temperature_2m_max[i + 1])}° / ${Math.round(d.temperature_2m_min[i + 1])}°</span></div>`).join('')}
+          </div>
+        </div>
+        ${warn ? `<div class="mt-3 bg-red-50 border border-red-200 text-red-800 text-sm font-bold rounded-xl p-3"><i class="fa-solid fa-temperature-arrow-down mr-1"></i>${warn}</div>` : ''}
+      </div>`;
+  }
+
+  const boardOf = (k) => state.board.filter(b => b.kind === k);
+  function boardCard(icon, color, title, inner, extra = '') {
+    return `<div class="card p-4 ${extra}"><h3 class="font-extrabold text-slate-900 flex items-center gap-2 mb-3"><span class="w-8 h-8 rounded-lg ${color} flex items-center justify-center text-sm"><i class="fa-solid ${icon}"></i></span>${title}</h3>${inner}</div>`;
+  }
+  const emptyLine = (t) => `<p class="text-sm text-slate-500">${t}</p>`;
+  function renderOwnerBoard() {
+    // Зах дээрх үнэ: таримал бүрийн хамгийн сүүлийн үнэ ба өмнөхтэй харьцуулалт
+    const byCrop = {};
+    boardOf('price').sort((a, b) => b.at - a.at).forEach(p => (byCrop[p.crop] = byCrop[p.crop] || []).push(p));
+    const prices = Object.entries(byCrop).map(([crop, ps]) => {
+      const cur = ps[0], prev = ps[1], diff = prev && prev.price ? Math.round((cur.price - prev.price) / prev.price * 100) : null;
+      const arrow = diff === null || diff === 0 ? '' : diff > 0 ? `<span class="text-xs font-bold text-brand-700"><i class="fa-solid fa-arrow-up"></i> ${diff}%</span>` : `<span class="text-xs font-bold text-red-600"><i class="fa-solid fa-arrow-down"></i> ${Math.abs(diff)}%</span>`;
+      return `<div class="flex items-center justify-between py-2"><span class="font-semibold text-slate-800">${esc(crop)}</span><span class="flex items-center gap-2">${arrow}<span class="font-extrabold text-slate-900">${fmtNum(cur.price)}₮</span><span class="text-xs text-slate-500">/кг</span></span></div>`;
+    });
+    const lastP = boardOf('price').sort((a, b) => b.at - a.at)[0];
+    const priceCard = boardCard('fa-tags', 'bg-amber-100 text-amber-700', 'Зах дээрх үнэ', prices.length
+      ? `<div class="divide-y divide-slate-100">${prices.join('')}</div><p class="text-xs text-slate-500 mt-2">${esc(lastP.place || 'Зах')} • ${esc(lastP.author)} • ${timeAgo(lastP.at)}</p>`
+      : emptyLine('Зөвлөх захын үнийн судалгаагаа оруулахаар энд харагдана.'));
+
+    // Миний зөвлөх
+    const adv = state.advisors[0];
+    const advCard = boardCard('fa-headset', 'bg-sky-100 text-sky-700', 'Миний зөвлөх', adv
+      ? `<p class="font-extrabold text-slate-900 text-lg">${esc(adv.full_name)}</p><p class="text-sm text-slate-500">${esc(adv.soum || 'Хөвсгөл')}</p>
+         <div class="grid grid-cols-2 gap-2 mt-3">
+           ${adv.phone ? `<a href="tel:${esc(adv.phone)}" class="btn-primary py-2.5 text-sm text-center"><i class="fa-solid fa-phone mr-1"></i>Залгах</a>` : '<span></span>'}
+           <button onclick="App.openModal('modal-ask-advice')" class="py-2.5 text-sm font-bold rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800"><i class="fa-solid fa-message mr-1"></i>Асуух</button></div>`
+      : `${emptyLine('Таны сумын зөвлөхийн мэдээлэл удахгүй гарна.')}<button onclick="App.openModal('modal-ask-advice')" class="btn-primary w-full mt-3 py-2.5 text-sm"><i class="fa-solid fa-message mr-1"></i>Зөвлөхөөс асуух</button>`);
+
+    // Миний ургац
+    const yr = String(new Date().getFullYear()), hs = state.harvests.filter(h => String(h.date).startsWith(yr));
+    const kg = hs.reduce((a, h) => a + h.kg, 0), sold = hs.reduce((a, h) => a + h.sold, 0);
+    const top = Object.entries(hs.reduce((m, h) => (m[h.crop] = (m[h.crop] || 0) + h.kg, m), {})).sort((a, b) => b[1] - a[1])[0];
+    const harvCard = boardCard('fa-basket-shopping', 'bg-brand-100 text-brand-700', `Миний ургац (${yr})`, hs.length
+      ? `<div class="grid grid-cols-2 gap-2"><div class="bg-slate-50 rounded-xl p-3"><span class="block text-xs text-slate-500">Хураасан</span><span class="text-2xl font-extrabold text-slate-900">${fmtNum(kg)}</span> <span class="text-xs text-slate-500">кг</span></div>
+         <div class="bg-slate-50 rounded-xl p-3"><span class="block text-xs text-slate-500">Зарсан</span><span class="text-2xl font-extrabold text-brand-700">${fmtNum(sold)}</span> <span class="text-xs text-slate-500">кг</span></div></div>
+         ${top ? `<p class="text-sm text-slate-600 mt-2">Хамгийн их: <strong>${esc(top[0])}</strong> (${fmtNum(top[1])} кг)</p>` : ''}
+         <button onclick="App.switchOwnerTab('harvest'); document.getElementById('owner-tabs').scrollIntoView({behavior:'smooth'})" class="mt-2 text-xs font-bold text-brand-700">Ургац нэмэх →</button>`
+      : `${emptyLine('Энэ жил ургац бүртгээгүй байна.')}<button onclick="App.switchOwnerTab('harvest'); document.getElementById('owner-tabs').scrollIntoView({behavior:'smooth'})" class="mt-3 w-full py-2.5 text-sm font-bold rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800"><i class="fa-solid fa-plus mr-1"></i>Ургац бүртгэх</button>`);
+
+    // Худалдан авагч
+    const buyers = boardOf('buyer').slice(0, 3);
+    const buyerCard = boardCard('fa-handshake', 'bg-emerald-100 text-emerald-700', 'Ногоо авах хүсэлт', buyers.length
+      ? `<div class="space-y-2">${buyers.map(b => `<div class="border border-slate-200 rounded-xl p-3">
+          <div class="flex items-start justify-between gap-2"><div><p class="font-bold text-slate-900">${esc(b.title)}</p><p class="text-sm text-slate-600">${esc(b.crop)}${b.body ? ' — ' + esc(b.body) : ''}</p></div>
+          ${b.phone ? `<a href="tel:${esc(b.phone)}" class="shrink-0 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold px-3 py-2 rounded-xl"><i class="fa-solid fa-phone"></i></a>` : ''}</div>
+          <p class="text-xs text-slate-400 mt-1">${timeAgo(b.at)}</p></div>`).join('')}</div>`
+      : emptyLine('Сургууль, дэлгүүр ногоо авах хүсэлт ирэхэд энд харагдана.'));
+
+    // Арга хэмжээ
+    const today = new Date().toISOString().slice(0, 10);
+    const events = boardOf('event').filter(e => !e.eventDate || e.eventDate >= today).sort((a, b) => String(a.eventDate).localeCompare(String(b.eventDate))).slice(0, 3);
+    const eventCard = boardCard('fa-calendar-day', 'bg-violet-100 text-violet-700', 'Удахгүй болох', events.length
+      ? `<div class="space-y-2">${events.map(e => `<div class="flex gap-3 items-start">
+          <div class="w-12 shrink-0 text-center bg-violet-50 rounded-xl py-1.5">${e.eventDate ? `<span class="block text-[10px] font-bold text-violet-700">${new Date(e.eventDate).getMonth() + 1}-р сар</span><span class="block text-lg font-extrabold text-violet-900 leading-none">${new Date(e.eventDate).getDate()}</span>` : '<i class="fa-solid fa-calendar text-violet-600"></i>'}</div>
+          <div><p class="font-bold text-slate-900">${esc(e.title)}</p><p class="text-sm text-slate-600">${esc(e.place)}${e.body ? ' • ' + esc(e.body) : ''}</p></div></div>`).join('')}</div>`
+      : emptyLine('Сургалт, үзэсгэлэн, үр тараах өдөр зарлагдахаар энд гарна.'));
+
+    // Шилдэг туршлага
+    const st = boardOf('story')[0];
+    const storyCard = boardCard('fa-trophy', 'bg-yellow-100 text-yellow-700', 'Шилдэг туршлага', st
+      ? `<p class="font-bold text-slate-900">${esc(st.title)}</p><p class="text-sm text-slate-600 mt-1 leading-relaxed">${nl2br(st.body)}</p><p class="text-xs text-slate-400 mt-2">${esc(st.place)}${st.place ? ' • ' : ''}${timeAgo(st.at)}</p>`
+      : emptyLine('Бусад эрхлэгчдийн амжилттай туршлага энд хуваалцагдана.'));
+
+    $('owner-board').innerHTML = [priceCard, advCard, harvCard, buyerCard, eventCard, storyCard].join('');
+  }
+
+  // ------------------------------------------------------------ ЗӨВЛӨХ: САМБАРТ МЭДЭЭ ОРУУЛАХ
+  const POST_KINDS = {
+    price: ['fa-tags', 'Захын үнэ'], buyer: ['fa-handshake', 'Худалдан авагч'], event: ['fa-calendar-day', 'Арга хэмжээ'], story: ['fa-trophy', 'Туршлага']
+  };
+  const CROPS = ['Өргөст хэмх', 'Улаан лооль', 'Чинжүү', 'Байцаа', 'Төмс', 'Лууван', 'Сонгино', 'Навчит ногоо'];
+  function renderPostForm() {
+    const k = ui.postKind || 'price';
+    $('post-kinds').innerHTML = Object.entries(POST_KINDS).map(([key, [ic, l]]) =>
+      `<button type="button" onclick="App.setPostKind('${key}')" class="py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition ${key === k ? 'bg-white text-brand-800 shadow-sm' : 'text-slate-600'}"><i class="fa-solid ${ic} mr-1"></i>${l}</button>`).join('');
+    const cropSel = `<select id="post-crop" class="input">${CROPS.map(c => `<option>${c}</option>`).join('')}</select>`;
+    const f = (id, label, html) => `<div><label class="block text-xs font-bold text-slate-700 mb-1" for="${id}">${label}</label>${html}</div>`;
+    const fields = {
+      price: `<div class="grid grid-cols-2 gap-3">${f('post-crop', 'Таримал', cropSel)}${f('post-price', 'Үнэ (₮/кг)', '<input id="post-price" type="number" min="1" step="1" required class="input" placeholder="Жишээ: 6500">')}</div>
+        ${f('post-place', 'Зах / дэлгүүр', '<input id="post-place" class="input" placeholder="Жишээ: Мөрөнгийн төв зах" value="Мөрөнгийн төв зах">')}
+        <p class="text-xs text-slate-500">Таримал бүрийг тусад нь оруулна. Эрхлэгчид хамгийн сүүлийн үнэ, өмнөхөөс өссөн/буурсан хувь харагдана.</p>`,
+      buyer: `${f('post-title', 'Хэн авах вэ', '<input id="post-title" required class="input" placeholder="Жишээ: Мөрөнгийн 3-р сургуулийн гал тогоо">')}
+        <div class="grid grid-cols-2 gap-3">${f('post-crop', 'Таримал', cropSel)}${f('post-phone', 'Холбогдох утас', '<input id="post-phone" type="tel" class="input" placeholder="99xxxxxx">')}</div>
+        ${f('post-body', 'Хэмжээ, нөхцөл', '<input id="post-body" class="input" placeholder="Жишээ: 7 хоногт 50 кг, 6000₮/кг">')}`,
+      event: `${f('post-title', 'Арга хэмжээ', '<input id="post-title" required class="input" placeholder="Жишээ: Хүлэмжийн өвөлжилтийн сургалт">')}
+        <div class="grid grid-cols-2 gap-3">${f('post-date', 'Огноо', '<input id="post-date" type="date" required class="input">')}${f('post-place', 'Хаана', '<input id="post-place" class="input" placeholder="Сумын соёлын төв">')}</div>
+        ${f('post-body', 'Нэмэлт мэдээлэл', '<input id="post-body" class="input" placeholder="Жишээ: 10:00 цагаас, үнэгүй">')}`,
+      story: `${f('post-title', 'Гарчиг', '<input id="post-title" required class="input" placeholder="Жишээ: 6×12 м хүлэмжээс 800 кг улаан лооль">')}
+        ${f('post-body', 'Туршлага', '<textarea id="post-body" rows="4" required class="input font-medium" placeholder="Юу хийснээр амжилтад хүрсэн бэ?"></textarea>')}
+        ${f('post-place', 'Хэний туршлага', '<input id="post-place" class="input" placeholder="Жишээ: Тариалан сум, Д. Бат">')}`
+    };
+    $('post-fields').innerHTML = fields[k];
+    const mine = state.board.filter(b => b.mine).slice(0, 8);
+    $('post-list').innerHTML = mine.length ? mine.map(b => `
+      <div class="flex items-center gap-3 py-2.5">
+        <i class="fa-solid ${POST_KINDS[b.kind][0]} text-slate-400 w-5 text-center"></i>
+        <div class="flex-1 min-w-0"><p class="text-sm font-semibold text-slate-800 truncate">${b.kind === 'price' ? `${esc(b.crop)} — ${fmtNum(b.price)}₮/кг` : esc(b.title)}</p>
+        <p class="text-xs text-slate-400">${POST_KINDS[b.kind][1]} • ${timeAgo(b.at)}</p></div>
+        <button onclick="App.deletePost(${b.id})" class="w-8 h-8 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50" aria-label="Устгах"><i class="fa-solid fa-trash"></i></button>
+      </div>`).join('') : '<p class="text-sm text-slate-500 py-2">Одоогоор оруулсан мэдээ алга.</p>';
+  }
+  function setPostKind(k) { ui.postKind = k; renderPostForm(); }
+  async function submitPost(e) {
+    e.preventDefault();
+    const v = (id) => { const el = $(id); return el ? el.value.trim() : ''; };
+    const k = ui.postKind || 'price';
+    const b = { id: Cloud.newId(), kind: k, title: v('post-title'), body: v('post-body'), crop: v('post-crop'), place: v('post-place'),
+      phone: v('post-phone'), eventDate: v('post-date') || null, price: k === 'price' ? Number(v('post-price')) : null,
+      author: (Cloud.profile && Cloud.profile.full_name) || 'Зөвлөх' };
+    try {
+      const row = await Cloud.addBoard(b);
+      state.board.unshift(row); renderPostForm();
+      toast('Эрхлэгчдийн самбарт нийтэллээ.', 'success');
+    } catch (err) {
+      toast(/board|relation|schema/i.test(err.message) ? 'Самбарын хүснэгт үүсээгүй байна. supabase/board.sql-ийг ажиллуулна уу.' : 'Хадгалж чадсангүй: ' + err.message, 'error');
+    }
+  }
+  async function deletePost(id) {
+    if (!confirm('Энэ мэдээг устгах уу?')) return;
+    state.board = state.board.filter(b => b.id !== id); renderPostForm();
+    sync(Cloud.deleteBoard(id), 'Устгалаа.');
   }
 
   // ------------------------------------------------------------ ADVISOR
@@ -680,6 +874,7 @@ const App = (() => {
   function renderAdvisor() {
     const nm = (Cloud.profile && Cloud.profile.full_name) || 'Зөвлөх';
     $('advisor-initials').textContent = initials(nm); $('advisor-greet').textContent = `Сайн байна уу, ${nm}`;
+    renderPostForm();
     const R = state.requests, cnt = s => R.filter(r => r.status === s).length;
     const kpis = [['Шинэ хүсэлт', cnt('new'), 'text-red-600', 'fa-inbox'], ['Агрономичид очсон', cnt('expert'), 'text-amber-600', 'fa-share-nodes'],
       ['Хариулсан', cnt('answered'), 'text-brand-700', 'fa-check-double'], ['Талбайн үзлэг', state.inspections.length, 'text-earth-600', 'fa-clipboard-check']];
@@ -1341,7 +1536,7 @@ const App = (() => {
   document.addEventListener('DOMContentLoaded', init);
 
   return {
-    toast, openModal, closeModal, toggleOffline, login, logout, toggleUserMenu, sendFeedback, toggleOwnerRegister, toggleStaffRegister,
+    toast, openModal, closeModal, toggleOffline, login, logout, toggleUserMenu, sendFeedback, toggleTask, setPostKind, submitPost, deletePost, toggleOwnerRegister, toggleStaffRegister,
     refreshSysadmin, renderSaUsers, saApprove, saSetRole, saBlock, saEdit, saveSaEdit,
     switchOwnerTab, rateAdvice, attachRequestPhoto, toggleVoiceRecord, submitNewAdviceRequest, addHarvest, deleteHarvest,
     filterAdvisor, selectAdvisorRequest, forwardToAgronomist, sendFinalAdvice, useKbSuggestion, openInspection, submitInspection,
