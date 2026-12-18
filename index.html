@@ -401,7 +401,7 @@
 
         <div class="lg:col-span-5 space-y-4">
           <div class="flex items-center justify-between">
-            <h3 class="font-bold text-base text-slate-800 flex items-center gap-2"><i class="fa-solid fa-book-medical text-brand-600"></i> Мэдлэгийн сан</h3>
+            <h3 class="font-bold text-base text-slate-800 flex items-center gap-2"><i class="fa-solid fa-book-medical text-brand-600"></i> Мэдлэгийн сан <span id="agro-kb-drafts"></span></h3>
             <button onclick="App.openKbEditor()" class="btn-primary text-xs px-3 py-2"><i class="fa-solid fa-plus mr-1"></i>Шинэ нийтлэл</button>
           </div>
           <div class="card p-4 space-y-3">
@@ -737,6 +737,7 @@
         <h3 class="text-lg font-extrabold text-slate-900" id="kb-editor-title">Шинэ нийтлэл</h3>
         <button onclick="App.closeModal('modal-kb-editor')" class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-600" aria-label="Хаах"><i class="fa-solid fa-xmark"></i></button>
       </div>
+      <p id="kb-note" class="hidden text-sm text-slate-700 bg-amber-50 border border-amber-200 rounded-xl p-3"></p>
       <form onsubmit="App.saveKb(event)" class="space-y-3">
         <input type="hidden" id="kb-id">
         <div class="grid grid-cols-2 gap-3">
@@ -748,10 +749,11 @@
         <div><label class="block text-xs font-bold text-slate-700 mb-1" for="kb-topic">Гарчиг (асуудал)</label><input id="kb-topic" required class="input" placeholder="Жишээ: Навч шарлах"></div>
         <div><label class="block text-xs font-bold text-slate-700 mb-1" for="kb-cause">Шалтгаан</label><textarea id="kb-cause" rows="2" required class="input font-medium"></textarea></div>
         <div><label class="block text-xs font-bold text-slate-700 mb-1" for="kb-action">Арга хэмжээ</label><textarea id="kb-action" rows="3" required class="input font-medium"></textarea></div>
+        <div><span class="block text-xs font-bold text-slate-700 mb-1">Зураг</span><div id="kb-photo-box"></div></div>
         <div><label class="block text-xs font-bold text-slate-700 mb-1" for="kb-tags">Түлхүүр үгс (таслалаар)</label><input id="kb-tags" class="input font-medium" placeholder="шарлах, навч, азот"></div>
         <div class="flex gap-2">
           <button type="button" id="kb-delete-btn" onclick="App.deleteKb()" class="hidden px-4 py-3 rounded-xl bg-red-50 text-red-700 font-bold text-sm hover:bg-red-100"><i class="fa-solid fa-trash"></i></button>
-          <button class="btn-primary flex-1 py-3 text-sm">Хадгалах ба баталгаажуулах</button>
+          <button id="kb-save-btn" class="btn-primary flex-1 py-3 text-sm">Хадгалах ба баталгаажуулах</button>
         </div>
       </form>
     </div>

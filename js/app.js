@@ -401,10 +401,10 @@ const App = (() => {
   function tokens(text) {
     return String(text).toLowerCase().split(/[^a-zа-яөүё0-9]+/i).filter(w => w.length >= 3 && !STOP.some(s => w.startsWith(s) && s.length >= 4 || w === s));
   }
-  function kbSearch(query) {
+  function kbSearch(query, withDrafts) {
     const toks = tokens(query);
     if (!toks.length) return [];
-    return state.kb.map(a => {
+    return state.kb.filter(a => withDrafts || a.verified !== false).map(a => {
       const hay = `${a.topic} ${a.cause} ${a.action} ${a.crop}`.toLowerCase();
       let score = 0;
       toks.forEach(t => {
@@ -1012,6 +1012,13 @@ const App = (() => {
             <button type="submit" class="btn-primary px-6 py-3 text-sm"><i class="fa-solid fa-paper-plane mr-1.5"></i>${req.status === 'answered' ? 'Дахин илгээх' : 'Эрхлэгчид илгээх'}</button>
           </div>
         </form>
+        ${req.status === 'answered' ? (state.kb.some(k => k.sourceRequest === req.id)
+          ? `<div class="bg-brand-50 border border-brand-200 rounded-2xl p-3 text-sm font-semibold text-brand-800"><i class="fa-solid fa-circle-check mr-1"></i>Мэдлэгийн санд санал болгосон — агрономич хянана.</div>`
+          : `<button onclick="App.suggestKbFromRequest(${req.id})" class="w-full flex items-center gap-3 bg-white border-2 border-dashed border-brand-300 hover:bg-brand-50 rounded-2xl p-3.5 text-left transition">
+              <span class="w-10 h-10 rounded-xl bg-brand-100 text-brand-700 flex items-center justify-center shrink-0"><i class="fa-solid fa-book-medical"></i></span>
+              <span class="flex-1"><span class="block font-extrabold text-slate-900 text-sm">Мэдлэгийн санд санал болгох</span>
+              <span class="block text-xs text-slate-500">Энэ асуулт, хариулт бусад эрхлэгчдэд хэрэгтэй бол — агрономич хянаж баталгаажуулна</span></span>
+              <i class="fa-solid fa-chevron-right text-slate-400"></i></button>`) : ''}
       </div>`;
   }
   function useKbSuggestion(id) {
@@ -1131,41 +1138,92 @@ const App = (() => {
     sync(Promise.all([Cloud.expertOpinion(id, op), kbItem && Cloud.saveKb(kbItem)]),
       kbItem ? 'Дүгнэлт зөвлөх рүү илгээгдэж, мэдлэгийн санд нэмэгдлээ!' : 'Дүгнэлт зөвлөх рүү илгээгдлээ!');
   }
+  const guessCrop = (t) => /лоол/i.test(t) ? 'Улаан лооль' : /хэмх/i.test(t) ? 'Өргөст хэмх' : /чинжүү/i.test(t) ? 'Чинжүү' : /навчит|салат|байцаа/i.test(t) ? 'Навчит ногоо' : 'Нийтлэг';
   function renderAgroKb() {
     const cats = ['Бүгд', 'Өвчин, хортон', 'Услалт, бордоо', 'Дулаан, хөрс'];
     $('agro-kb-cats').innerHTML = cats.map(c => `<button onclick="App.setKbCat('${c}')" class="px-2.5 py-1 rounded-lg text-xs font-bold ${ui.kbCat === c ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">${c}</button>`).join('');
     const q = $('agro-kb-search').value.trim();
-    let items = q ? kbSearch(q).map(x => x.a) : state.kb;
+    let items = q ? kbSearch(q, true).map(x => x.a) : state.kb.slice();
     if (q && !items.length) items = state.kb.filter(a => (a.topic + a.cause + a.action).toLowerCase().includes(q.toLowerCase()));
     if (ui.kbCat !== 'Бүгд') items = items.filter(a => a.category === ui.kbCat);
-    $('agro-kb-list').innerHTML = items.map(a => `
-      <button onclick="App.openKbEditor(${a.id})" class="w-full text-left p-3.5 rounded-xl border space-y-1.5 transition hover:shadow-sm ${a.isNew ? 'bg-brand-50 border-brand-300' : 'bg-slate-50 border-slate-200 hover:border-brand-300'}">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-xs font-extrabold text-slate-800">${esc(a.crop)} • ${esc(a.topic)}</span>
-          <span class="text-[11px] px-2 py-0.5 rounded font-semibold shrink-0 ${a.isNew ? 'bg-brand-600 text-white' : 'bg-white border border-slate-200 text-brand-700'}">${a.isNew ? 'Шинэ' : '<i class="fa-solid fa-check mr-0.5"></i>Баталгаажсан'}</span>
-        </div>
-        <p class="text-xs text-slate-700 line-clamp-2"><strong>Шалтгаан:</strong> ${esc(a.cause)}</p>
-        <p class="text-xs text-slate-700 line-clamp-2"><strong>Арга хэмжээ:</strong> ${esc(a.action)}</p>
-      </button>`).join('') || '<p class="text-sm text-slate-500 text-center py-4">Илэрц олдсонгүй.</p>';
+    // Зөвлөхийн санал болгосон ноорог эхэнд
+    items.sort((a, b) => (a.verified === false ? 0 : 1) - (b.verified === false ? 0 : 1));
+    const drafts = state.kb.filter(k => k.verified === false).length;
+    $('agro-kb-drafts').innerHTML = drafts ? `<span class="text-xs bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">${drafts} хянах</span>` : '';
+    $('agro-kb-list').innerHTML = items.map(a => {
+      const draft = a.verified === false;
+      return `
+      <button onclick="App.openKbEditor(${a.id})" class="w-full text-left p-3.5 rounded-xl border transition hover:shadow-sm flex gap-3 ${draft ? 'bg-amber-50 border-amber-300' : a.isNew ? 'bg-brand-50 border-brand-300' : 'bg-slate-50 border-slate-200 hover:border-brand-300'}">
+        ${a.photoUrl ? `<img src="${a.photoUrl}" alt="" loading="lazy" class="w-14 h-14 rounded-lg object-cover border border-slate-200 shrink-0">` : ''}
+        <span class="flex-1 min-w-0 space-y-1.5 block">
+          <span class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-slate-800">${esc(a.crop)} • ${esc(a.topic)}</span>
+            <span class="text-[11px] px-2 py-0.5 rounded font-semibold shrink-0 ${draft ? 'bg-amber-500 text-white' : a.isNew ? 'bg-brand-600 text-white' : 'bg-white border border-slate-200 text-brand-700'}">${draft ? '<i class="fa-solid fa-hourglass-half mr-0.5"></i>Хянах' : a.isNew ? 'Шинэ' : '<i class="fa-solid fa-check mr-0.5"></i>Баталгаажсан'}</span>
+          </span>
+          ${draft ? `<span class="block text-[11px] font-semibold text-amber-800"><i class="fa-solid fa-user-tie mr-1"></i>${esc(a.suggestedBy || 'Зөвлөх')} санал болгосон</span>` : ''}
+          <span class="block text-xs text-slate-700 line-clamp-2"><strong>Шалтгаан:</strong> ${esc(a.cause)}</span>
+          <span class="block text-xs text-slate-700 line-clamp-2"><strong>Арга хэмжээ:</strong> ${esc(a.action)}</span>
+        </span>
+      </button>`; }).join('') || '<p class="text-sm text-slate-500 text-center py-4">Илэрц олдсонгүй.</p>';
   }
   function setKbCat(c) { ui.kbCat = c; renderAgroKb(); }
-  function openKbEditor(id) {
-    const a = state.kb.find(k => k.id === id);
-    $('kb-editor-title').textContent = a ? 'Нийтлэл засах' : 'Шинэ нийтлэл';
-    $('kb-id').value = a ? a.id : '';
-    $('kb-crop').value = a ? a.crop : 'Нийтлэг'; $('kb-cat').value = a ? a.category : 'Өвчин, хортон';
+  const isAgro = () => Cloud.profile && ['agronomist', 'superadmin'].includes(Cloud.profile.role);
+  function fillKbEditor(a, mode) {
+    ui.kbMode = mode; ui.kbPhoto = (a && a.photoUrl) || null; ui.kbSource = (a && a.sourceRequest) || null;
+    const draft = a && a.verified === false;
+    $('kb-editor-title').textContent = mode === 'suggest' ? 'Мэдлэгийн санд санал болгох' : draft ? 'Зөвлөхийн санал — хянах' : a && a.id ? 'Нийтлэл засах' : 'Шинэ нийтлэл';
+    $('kb-id').value = a && a.id ? a.id : '';
+    $('kb-crop').value = a ? a.crop : 'Нийтлэг'; $('kb-cat').value = (a && a.category) || 'Өвчин, хортон';
     $('kb-topic').value = a ? a.topic : ''; $('kb-cause').value = a ? a.cause : ''; $('kb-action').value = a ? a.action : '';
     $('kb-tags').value = a ? (a.tags || []).join(', ') : '';
-    $('kb-delete-btn').classList.toggle('hidden', !a);
+    $('kb-note').innerHTML = mode === 'suggest'
+      ? '<i class="fa-solid fa-circle-info mr-1"></i>Хариултаас автоматаар бөглөгдсөн. Гарчгийг тодорхой болгоод, хэрэгтэй бол засаарай. Агрономич хянаж баталгаажуулсны дараа эрхлэгчид харагдана.'
+      : draft ? `<i class="fa-solid fa-user-tie mr-1"></i><strong>${esc(a.suggestedBy || 'Зөвлөх')}</strong> санал болгосон. Шалгаад засаж, баталгаажуулна уу. Тохирохгүй бол устгана.` : '';
+    $('kb-note').classList.toggle('hidden', !$('kb-note').innerHTML);
+    $('kb-save-btn').innerHTML = mode === 'suggest' ? '<i class="fa-solid fa-paper-plane mr-1"></i>Агрономичид санал болгох' : draft ? '<i class="fa-solid fa-check mr-1"></i>Баталгаажуулж нийтлэх' : 'Хадгалах ба баталгаажуулах';
+    $('kb-delete-btn').classList.toggle('hidden', !(a && a.id) || mode === 'suggest');
+    renderKbPhoto();
     openModal('modal-kb-editor');
   }
-  function saveKb(e) {
+  function renderKbPhoto() {
+    $('kb-photo-box').innerHTML = `
+      <label class="cursor-pointer flex items-center gap-3 p-3 rounded-xl border-2 border-dashed ${ui.kbPhoto ? 'border-brand-500 bg-brand-50' : 'border-slate-300 hover:bg-slate-50'}">
+        ${ui.kbPhoto ? `<img src="${ui.kbPhoto}" alt="" class="w-16 h-16 rounded-lg object-cover">` : '<span class="w-16 h-16 rounded-lg bg-slate-100 text-slate-400 flex items-center justify-center text-xl"><i class="fa-solid fa-camera"></i></span>'}
+        <span class="text-sm font-semibold text-slate-700">${ui.kbPhoto ? 'Зураг хавсаргасан — солих бол дарна уу' : 'Шинж тэмдгийн зураг нэмэх (сонголттой)'}</span>
+        <input type="file" accept="image/*" class="hidden" onchange="App.attachKbPhoto(this)">
+      </label>
+      ${ui.kbPhoto ? '<button type="button" onclick="App.clearKbPhoto()" class="text-xs font-bold text-red-600 mt-1">Зургийг хасах</button>' : ''}`;
+  }
+  async function attachKbPhoto(input) {
+    const f = input.files && input.files[0]; if (!f) return;
+    try { const { url } = await compressImage(f); ui.kbPhoto = url; renderKbPhoto(); } catch (e) { toast('Зургийг уншиж чадсангүй.', 'error'); }
+  }
+  function clearKbPhoto() { ui.kbPhoto = null; renderKbPhoto(); }
+  function openKbEditor(id) { fillKbEditor(state.kb.find(k => k.id === id) || null, 'edit'); }
+  function suggestKbFromRequest(id) {
+    const r = state.requests.find(x => x.id === id); if (!r) return;
+    const first = String(r.text).split(/[.?!\n]/)[0].trim();
+    fillKbEditor({ crop: guessCrop(r.text + ' ' + r.finalAdvice), category: r.category, topic: first.slice(0, 60),
+      cause: r.text, action: r.finalAdvice, tags: tokens(r.text).slice(0, 8), photoUrl: r.photoUrl || '', sourceRequest: r.id }, 'suggest');
+  }
+  async function saveKb(e) {
     e.preventDefault();
-    const id = Number($('kb-id').value);
+    const id = Number($('kb-id').value), suggest = ui.kbMode === 'suggest';
+    const me = (Cloud.profile && Cloud.profile.full_name) || (suggest ? 'Зөвлөх' : 'Агрономич');
     const data = { crop: $('kb-crop').value, category: $('kb-cat').value, topic: $('kb-topic').value.trim(), cause: $('kb-cause').value.trim(),
       action: $('kb-action').value.trim(), tags: $('kb-tags').value.split(',').map(s => s.trim().toLowerCase()).filter(Boolean),
-      author: (Cloud.profile && Cloud.profile.full_name) || 'Агрономич', verified: true };
+      photoUrl: ui.kbPhoto || '' };
     let item = id && state.kb.find(k => k.id === id);
+    if (suggest) {
+      item = Object.assign({ id: Cloud.newId(), verified: false, author: me, suggestedBy: me, sourceRequest: ui.kbSource }, data);
+      try {
+        await Cloud.saveKb(item);
+        state.kb.unshift(item); closeModal('modal-kb-editor'); renderAdvisor();
+        toast('Агрономичид санал болголоо. Баталгаажсаны дараа эрхлэгчид харагдана.', 'success');
+      } catch (err) { toast('Санал болгож чадсангүй: ' + err.message + (/row-level|permission/i.test(err.message) ? ' (supabase/kb_drafts.sql-ийг ажиллуулна уу)' : ''), 'error'); }
+      return;
+    }
+    Object.assign(data, { verified: true, author: item && item.verified === false ? (item.suggestedBy || me) + ' / ' + me : me });
     if (item) Object.assign(item, data);
     else { item = Object.assign({ id: Cloud.newId(), isNew: true }, data); state.kb.unshift(item); }
     closeModal('modal-kb-editor'); renderAgroKb();
@@ -1174,8 +1232,10 @@ const App = (() => {
   function deleteKb() {
     const id = Number($('kb-id').value);
     if (!id) return;
+    const a = state.kb.find(k => k.id === id);
+    if (!confirm(a && a.verified === false ? 'Энэ саналыг татгалзаж устгах уу?' : 'Энэ нийтлэлийг устгах уу?')) return;
     state.kb = state.kb.filter(k => k.id !== id); closeModal('modal-kb-editor'); renderAgroKb();
-    sync(Cloud.deleteKb(id), 'Нийтлэл устгагдлаа.');
+    sync(Cloud.deleteKb(id), 'Устгагдлаа.');
   }
 
   // ------------------------------------------------------------ ADMIN
@@ -1339,9 +1399,10 @@ const App = (() => {
   }
   function renderLearnKb() {
     const q = $('learn-kb-search').value.trim();
-    const items = q ? kbSearch(q).map(x => x.a) : state.kb;
+    const items = q ? kbSearch(q).map(x => x.a) : state.kb.filter(a => a.verified !== false);
     $('learn-kb-list').innerHTML = items.map(a => `
       <div class="card p-4 space-y-2">
+        ${a.photoUrl ? `<img src="${a.photoUrl}" alt="${esc(a.topic)}" loading="lazy" class="w-full max-h-56 object-cover rounded-xl border border-slate-200">` : ''}
         <div class="flex items-center justify-between gap-2"><span class="text-xs font-extrabold text-brand-800 bg-brand-50 px-2 py-0.5 rounded">${esc(a.crop)} • ${esc(a.category)}</span><span class="text-[11px] text-slate-400"><i class="fa-solid fa-circle-check text-brand-600 mr-1"></i>${esc(a.author)}</span></div>
         <h4 class="font-extrabold text-slate-900">${esc(a.topic)}</h4>
         <p class="text-sm text-slate-700"><strong>Шалтгаан:</strong> ${esc(a.cause)}</p>
@@ -1602,7 +1663,7 @@ const App = (() => {
   document.addEventListener('DOMContentLoaded', init);
 
   return {
-    toast, openModal, closeModal, toggleOffline, login, logout, toggleUserMenu, sendFeedback, toggleTask, toggleOwnerTab, setPostKind, attachPostPhoto, clearPostPhoto, submitPost, deletePost, toggleOwnerRegister, toggleStaffRegister,
+    toast, openModal, closeModal, toggleOffline, login, logout, toggleUserMenu, sendFeedback, toggleTask, toggleOwnerTab, suggestKbFromRequest, attachKbPhoto, clearKbPhoto, setPostKind, attachPostPhoto, clearPostPhoto, submitPost, deletePost, toggleOwnerRegister, toggleStaffRegister,
     refreshSysadmin, renderSaUsers, saApprove, saSetRole, saBlock, saEdit, saveSaEdit,
     switchOwnerTab, rateAdvice, attachRequestPhoto, toggleVoiceRecord, submitNewAdviceRequest, addHarvest, deleteHarvest,
     filterAdvisor, selectAdvisorRequest, forwardToAgronomist, sendFinalAdvice, useKbSuggestion, openInspection, submitInspection,

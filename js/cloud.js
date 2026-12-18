@@ -30,12 +30,15 @@ const Cloud = (() => {
   const fromInsp = (i) => ({ id: Number(i.id), code: i.code, status: i.status, note: i.note, gps: i.gps, at: ms(i.created_at), synced: true });
   const fromAlert = (a) => ({ id: Number(a.id), type: a.type, soum: a.soum, text: a.text, at: ms(a.created_at) });
   const fromKb = (k) => ({ id: Number(k.id), crop: k.crop, category: k.category, topic: k.topic, cause: k.cause, action: k.action,
-    tags: k.tags || [], author: k.author, verified: k.verified, createdAt: ms(k.created_at) });
+    tags: k.tags || [], author: k.author, verified: k.verified, createdAt: ms(k.created_at),
+    photoUrl: k.photo_url || '', suggestedBy: k.suggested_by || '', sourceRequest: k.source_request ? Number(k.source_request) : null });
   const fromBoard = (b) => ({ id: Number(b.id), kind: b.kind, title: b.title, body: b.body, crop: b.crop,
     price: b.price === null ? null : Number(b.price), place: b.place, phone: b.phone, eventDate: b.event_date,
     author: b.author, photoUrl: b.photo_url || '', mine: b.created_by === (profile && profile.id), at: ms(b.created_at) });
   const toKb = (k) => ({ id: k.id, crop: k.crop, category: k.category || '', topic: k.topic, cause: k.cause || '', action: k.action || '',
-    tags: k.tags || [], author: k.author || '', verified: k.verified !== false });
+    tags: k.tags || [], author: k.author || '', verified: k.verified !== false,
+    ...(k.photoUrl !== undefined ? { photo_url: k.photoUrl || '' } : {}),
+    ...(k.suggestedBy ? { suggested_by: k.suggestedBy } : {}), ...(k.sourceRequest ? { source_request: k.sourceRequest } : {}) });
 
   function check({ data, error }) {
     if (error) throw new Error(error.message || 'Сервертэй холбогдож чадсангүй');

@@ -371,3 +371,5 @@ on conflict (id) do nothing;
 select 'Бэлэн боллоо ✅' as result;
 
 -- Мэдээллийн самбар (board) болон my_advisors(): supabase/board.sql-ийг тусад нь ажиллуулна.
+
+-- Мэдлэгийн сангийн ноорог, зураг: supabase/kb_drafts.sql-ийг тусад нь ажиллуулна.
