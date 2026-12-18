@@ -39,7 +39,7 @@ const App = (() => {
     catch (err) { toast('Өгөгдөл татаж чадсангүй: ' + err.message, 'error'); }
   }
 
-  const ui = { route: 'home', ownerTab: 'history', advFilter: 'all', selReq: null, kbCat: 'Бүгд',
+  const ui = { route: 'home', ownerTab: null, advFilter: 'all', selReq: null, kbCat: 'Бүгд',
     soumSort: { key: 'count', dir: -1 }, learnTab: 'modules', lesson: null, quiz: null,
     simOffline: false, reqPhoto: null, chatPhoto: null, recognizing: null };
 
@@ -482,10 +482,16 @@ const App = (() => {
     switchOwnerTab(ui.ownerTab);
     renderOwnerRequests(); renderHarvests(); renderCalendar(); renderOwnerAds(); renderWeather(); renderOwnerBoard(); loadWeather();
   }
+  // Табууд анхандаа хаалттай; дарахад нээгдэж, дахин дарахад хаагдана
+  function toggleOwnerTab(tab) { switchOwnerTab(ui.ownerTab === tab ? null : tab); }
   function switchOwnerTab(tab) {
     ui.ownerTab = tab;
+    const counts = { history: state.requests.length, harvest: state.harvests.length };
     document.querySelectorAll('.owner-tab').forEach(b => {
       const on = b.dataset.otab === tab;
+      b.setAttribute('aria-expanded', String(on));
+      b.querySelector('.otab-chev').classList.toggle('rotate-180', on);
+      const n = counts[b.dataset.otab]; b.querySelector('.otab-count').textContent = n ? ` (${n})` : '';
       b.classList.toggle('bg-white', on); b.classList.toggle('text-brand-800', on); b.classList.toggle('shadow-sm', on);
       b.classList.toggle('text-slate-600', !on);
     });
@@ -1553,7 +1559,7 @@ const App = (() => {
   document.addEventListener('DOMContentLoaded', init);
 
   return {
-    toast, openModal, closeModal, toggleOffline, login, logout, toggleUserMenu, sendFeedback, toggleTask, setPostKind, submitPost, deletePost, toggleOwnerRegister, toggleStaffRegister,
+    toast, openModal, closeModal, toggleOffline, login, logout, toggleUserMenu, sendFeedback, toggleTask, toggleOwnerTab, setPostKind, submitPost, deletePost, toggleOwnerRegister, toggleStaffRegister,
     refreshSysadmin, renderSaUsers, saApprove, saSetRole, saBlock, saEdit, saveSaEdit,
     switchOwnerTab, rateAdvice, attachRequestPhoto, toggleVoiceRecord, submitNewAdviceRequest, addHarvest, deleteHarvest,
     filterAdvisor, selectAdvisorRequest, forwardToAgronomist, sendFinalAdvice, useKbSuggestion, openInspection, submitInspection,

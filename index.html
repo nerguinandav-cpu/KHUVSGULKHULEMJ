@@ -242,12 +242,12 @@
      </div>
      <div class="lg:col-span-7 space-y-5">
       <div id="owner-tabs" class="grid grid-cols-3 gap-1.5 bg-slate-200/70 p-1.5 rounded-2xl scroll-mt-28">
-        <button onclick="App.switchOwnerTab('history')" data-otab="history" class="owner-tab py-3 px-2 rounded-xl text-xs sm:text-sm font-bold transition"><i class="fa-solid fa-clock-rotate-left mr-1"></i> Миний асуултууд</button>
-        <button onclick="App.switchOwnerTab('harvest')" data-otab="harvest" class="owner-tab py-3 px-2 rounded-xl text-xs sm:text-sm font-bold transition"><i class="fa-solid fa-basket-shopping mr-1"></i> Ургац</button>
-        <button onclick="App.switchOwnerTab('calendar')" data-otab="calendar" class="owner-tab py-3 px-2 rounded-xl text-xs sm:text-sm font-bold transition"><i class="fa-solid fa-calendar-days mr-1"></i> Хуанли</button>
+        <button onclick="App.toggleOwnerTab('history')" data-otab="history" aria-expanded="false" aria-controls="owner-content-history" class="owner-tab py-3 px-2 rounded-xl text-xs sm:text-sm font-bold transition"><i class="fa-solid fa-clock-rotate-left mr-1"></i> Миний асуултууд<span class="otab-count"></span> <i class="fa-solid fa-chevron-down text-[10px] ml-0.5 otab-chev transition-transform"></i></button>
+        <button onclick="App.toggleOwnerTab('harvest')" data-otab="harvest" aria-expanded="false" aria-controls="owner-content-harvest" class="owner-tab py-3 px-2 rounded-xl text-xs sm:text-sm font-bold transition"><i class="fa-solid fa-basket-shopping mr-1"></i> Ургац<span class="otab-count"></span> <i class="fa-solid fa-chevron-down text-[10px] ml-0.5 otab-chev transition-transform"></i></button>
+        <button onclick="App.toggleOwnerTab('calendar')" data-otab="calendar" aria-expanded="false" aria-controls="owner-content-calendar" class="owner-tab py-3 px-2 rounded-xl text-xs sm:text-sm font-bold transition"><i class="fa-solid fa-calendar-days mr-1"></i> Хуанли<span class="otab-count"></span> <i class="fa-solid fa-chevron-down text-[10px] ml-0.5 otab-chev transition-transform"></i></button>
       </div>
 
-      <div id="owner-content-history" class="owner-panel space-y-3">
+      <div id="owner-content-history" class="owner-panel hidden space-y-3">
         <div class="flex items-center justify-between px-1">
           <h3 class="font-bold text-base text-slate-800">Миний зөвлөгөөний түүх</h3>
           <span class="text-xs text-slate-500 font-medium" id="owner-req-count"></span>
