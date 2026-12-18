@@ -1,5 +1,5 @@
 /* Хөвсгөл Хүлэмж — Service Worker: офлайн ажиллагаа */
-const CACHE = 'khh-v10';
+const CACHE = 'khh-v11';
 const SHELL = [
   './', './index.html', './css/app.css', './css/fa.css', './js/vendor/supabase.js', './js/data.js', './js/cloud.js', './js/app.js',
   './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png',

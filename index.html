@@ -31,10 +31,17 @@
       </a>
 
       <div class="flex items-center gap-1.5 sm:gap-2 order-2 lg:order-3 shrink-0">
-        <div id="user-chip" class="hidden items-center gap-2 bg-white/10 rounded-xl pl-1.5 pr-1 py-1">
-          <span id="user-avatar" class="w-7 h-7 rounded-lg flex items-center justify-center text-xs"><i class="fa-solid fa-user"></i></span>
-          <span class="hidden sm:block leading-tight"><span id="user-name" class="block text-xs font-bold"></span><span id="user-role" class="block text-[10px] text-slate-400"></span></span>
-          <button onclick="App.logout()" class="ml-1 px-2.5 py-2 rounded-lg text-xs font-semibold bg-white/10 hover:bg-red-500/80 transition" title="Системээс гарах" aria-label="Системээс гарах"><i class="fa-solid fa-right-from-bracket sm:mr-1"></i><span class="hidden sm:inline">Гарах</span></button>
+        <div id="user-chip" class="hidden relative items-center">
+          <button id="user-menu-btn" onclick="App.toggleUserMenu()" aria-haspopup="menu" aria-expanded="false" class="flex items-center gap-2 bg-white/10 hover:bg-white/15 rounded-xl pl-1.5 pr-2.5 py-1 transition">
+            <span id="user-avatar" class="w-7 h-7 rounded-lg flex items-center justify-center text-xs"><i class="fa-solid fa-user"></i></span>
+            <span class="hidden sm:block leading-tight text-left"><span id="user-name" class="block text-xs font-bold"></span><span id="user-role" class="block text-[10px] text-slate-400"></span></span>
+            <i class="fa-solid fa-chevron-down text-[10px] text-slate-400"></i>
+          </button>
+          <div id="user-menu" role="menu" class="hidden absolute right-0 top-full mt-2 w-56 bg-white text-slate-800 rounded-xl shadow-xl border border-slate-200 py-1.5 z-50">
+            <button role="menuitem" onclick="App.toggleUserMenu(false); App.sendFeedback()" class="w-full text-left px-4 py-2.5 text-sm font-semibold hover:bg-slate-50"><i class="fa-solid fa-comment-dots w-5 text-sky-600"></i> Санал, алдаа мэдэгдэх</button>
+            <div class="border-t border-slate-100 my-1"></div>
+            <button role="menuitem" onclick="App.toggleUserMenu(false); App.logout()" class="w-full text-left px-4 py-2.5 text-sm font-semibold text-red-700 hover:bg-red-50"><i class="fa-solid fa-right-from-bracket w-5"></i> Системээс гарах</button>
+          </div>
         </div>
         <button id="install-btn" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 transition">
           <i class="fa-solid fa-download"></i><span class="hidden sm:inline">Суулгах</span>
@@ -56,7 +63,7 @@
   </header>
 
   <div id="beta-banner" class="bg-sky-50 border-b border-sky-200 text-sky-900 text-xs px-4 py-1.5 text-center no-print">
-    <i class="fa-solid fa-flask mr-1"></i><strong>Туршилтын хувилбар</strong><span class="hidden sm:inline"> — санал, алдаагаа зөвлөхдөө хэлээрэй</span>
+    <i class="fa-solid fa-flask mr-1"></i><strong>Туршилтын хувилбар</strong> — <button onclick="App.sendFeedback()" class="underline font-semibold hover:text-sky-700">санал, алдаагаа энд дарж бичээрэй</button>
   </div>
 
   <div id="toast-container" class="fixed bottom-20 sm:bottom-5 right-0 sm:right-5 z-[60] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
@@ -203,25 +210,31 @@
           <div class="w-14 h-14 rounded-2xl bg-white/20 flex items-center justify-center text-2xl shrink-0 group-hover:scale-105 transition"><i class="fa-solid fa-camera"></i></div>
           <div>
             <span class="block text-xl font-extrabold tracking-tight">Зөвлөгөө авах</span>
-            <span class="block text-sm text-brand-100 font-medium mt-0.5">Зураг дарах, дуу бичих, асуулт илгээх</span>
+            <span class="block text-sm text-brand-100 font-medium mt-0.5">Зураг авах, дуугаар хэлэх — зөвлөх хариулна</span>
           </div>
         </div>
         <div class="w-10 h-10 rounded-full bg-white/15 flex items-center justify-center"><i class="fa-solid fa-chevron-right text-lg"></i></div>
       </button>
 
-      <div class="grid grid-cols-2 gap-3">
+      <div class="grid grid-cols-2 gap-3 lg:hidden">
         <button onclick="App.switchOwnerTab('harvest'); document.getElementById('owner-tabs').scrollIntoView({behavior:'smooth'})" class="tile lg:hidden">
           <i class="fa-solid fa-basket-shopping text-xl text-brand-600"></i><span class="block font-extrabold mt-2 text-slate-900">Ургац бүртгэх</span><span class="text-xs text-slate-500">Хураасан, зарсан кг</span>
         </button>
-        <a href="#learning" class="tile lg:col-span-2">
-          <i class="fa-solid fa-graduation-cap text-xl text-brand-600"></i><span class="block font-extrabold mt-2 text-slate-900">Сургалт үзэх</span><span class="text-xs text-slate-500" id="owner-learning-progress">0% дууссан</span>
-        </a>
+
         <a href="#chatbot" class="tile lg:hidden">
-          <i class="fa-solid fa-robot text-xl text-brand-600"></i><span class="block font-extrabold mt-2 text-slate-900">Чатбот</span><span class="text-xs text-slate-500">Асуултад шууд хариулна</span>
+          <i class="fa-solid fa-robot text-xl text-brand-600"></i><span class="block font-extrabold mt-2 text-slate-900">Шуурхай асуух</span><span class="text-xs text-slate-500">AI туслах шууд хариулна</span>
         </a>
-        <button onclick="App.switchOwnerTab('calendar'); document.getElementById('owner-tabs').scrollIntoView({behavior:'smooth'})" class="tile lg:hidden">
-          <i class="fa-solid fa-calendar-days text-xl text-brand-600"></i><span class="block font-extrabold mt-2 text-slate-900">Ажлын хуанли</span><span class="text-xs text-slate-500">Одоо юу хийх вэ</span>
-        </button>
+      </div>
+
+      <div id="owner-now"></div>
+
+      <div class="card p-4">
+        <div class="flex items-center justify-between gap-2">
+          <a href="#learning" class="flex items-center gap-2 font-extrabold text-slate-900 hover:text-brand-700"><i class="fa-solid fa-graduation-cap text-brand-600"></i> Сургалт</a>
+          <span class="text-xs font-bold text-slate-500" id="owner-learning-progress">0% дууссан</span>
+        </div>
+        <div class="h-2 bg-slate-100 rounded-full overflow-hidden mt-2.5"><div id="owner-learning-bar" class="h-full bg-brand-600 rounded-full transition-all" style="width:0%"></div></div>
+        <div id="owner-learning-next"></div>
       </div>
 
      </div>
@@ -281,8 +294,8 @@
 
       <div id="owner-content-calendar" class="owner-panel hidden">
         <div class="card p-4">
-          <h3 class="font-bold text-base text-slate-900 mb-1">Улирлын арчилгааны хуанли</h3>
-          <p class="text-xs text-slate-500 mb-4">Хөвсгөл аймгийн уур амьсгалд тохируулсан агрономичийн зөвлөмж</p>
+          <h3 class="font-bold text-base text-slate-900 mb-1">Жилийн ажлын хуанли</h3>
+          <p class="text-sm text-slate-500 mb-4">Өнөөдрийн огноогоор эхэлнэ. Хөвсгөлийн уур амьсгалд тохируулсан агрономичийн зөвлөмж.</p>
           <div class="space-y-3" id="calendar-list"></div>
         </div>
       </div>
@@ -618,6 +631,7 @@
         <h3 class="text-xl font-extrabold text-slate-900">Зөвлөгөө авах хүсэлт</h3>
         <button onclick="App.closeModal('modal-ask-advice')" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600" aria-label="Хаах"><i class="fa-solid fa-xmark"></i></button>
       </div>
+      <p class="text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3"><i class="fa-solid fa-user-tie text-brand-600 mr-1"></i>Таны асуултад <strong>зөвлөх хүн</strong> хариулна (ихэвчлэн өдөрт). Яаралтай энгийн асуулт бол <a href="#chatbot" onclick="App.closeModal('modal-ask-advice')" class="font-bold text-brand-700 underline">AI туслахаас шууд асуугаарай</a>.</p>
       <form onsubmit="App.submitNewAdviceRequest(event)" class="space-y-4">
         <div>
           <span class="block text-xs font-bold text-slate-700 mb-1.5">Асуудлын төрөл сонгох</span>

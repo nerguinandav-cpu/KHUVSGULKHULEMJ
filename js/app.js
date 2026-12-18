@@ -108,11 +108,13 @@ const App = (() => {
   }
   function updateOfflineUi() {
     const off = isOffline();
+    // Хэвийн үед зөвхөн жижиг цэг; сүлжээ тасрахад л тод анхааруулна
     $('offline-toggle-btn').className = off
       ? 'flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold border border-amber-500/50 bg-amber-500/20 text-amber-300 transition-all'
-      : 'flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20 transition-all';
+      : 'flex items-center gap-1.5 px-2 py-1.5 rounded-xl text-[11px] font-medium text-slate-400 hover:text-slate-200 transition-all';
     $('offline-dot').className = off ? 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse' : 'w-2.5 h-2.5 rounded-full bg-emerald-400';
-    $('offline-label').textContent = off ? 'Offline' : 'Онлайн';
+    $('offline-label').textContent = off ? 'Интернэтгүй' : 'Онлайн';
+    $('offline-label').classList.toggle('sm:inline', true); $('offline-label').classList.toggle('inline', off);
     $('offline-banner').classList.toggle('hidden', !off);
     $('offline-banner').classList.toggle('flex', off);
     const b = $('offline-queue-badge');
@@ -132,7 +134,7 @@ const App = (() => {
   // Туршилтын нэвтрэлт: зөвхөн интерфейсийг дүрээр салгана. Жинхэнэ хамгаалалтад сервер талын нэвтрэлт хэрэгтэй.
   const ROLES = {
     owner: { title: 'Хүлэмж эрхлэгч', name: 'Б. Доржсүрэн', sub: 'Хүлэмж эрхлэгчийн апп', icon: 'fa-user', color: 'bg-brand-600',
-      routes: [['owner', 'Миний хүлэмж', 'fa-house'], ['learning', 'Сургалт', 'fa-graduation-cap'], ['chatbot', 'Чатбот', 'fa-robot']] },
+      routes: [['owner', 'Миний хүлэмж', 'fa-house'], ['learning', 'Сургалт', 'fa-graduation-cap'], ['chatbot', 'Шуурхай асуух', 'fa-robot']] },
     advisor: { title: 'Зөвлөх', name: 'Г. Сарантуяа', sub: 'Зөвлөхийн систем', icon: 'fa-headset', color: 'bg-sky-600',
       routes: [['advisor', 'Хүсэлтүүд', 'fa-inbox']] },
     agronomist: { title: 'Агрономич', name: 'Др. Б. Энхтайван', sub: 'Агрономичийн систем', icon: 'fa-microscope', color: 'bg-purple-600',
@@ -237,6 +239,20 @@ const App = (() => {
     toast('Системээс гарлаа.', 'info');
   }
 
+  function toggleUserMenu(force) {
+    const m = $('user-menu'), open = force !== undefined ? force : m.classList.contains('hidden');
+    m.classList.toggle('hidden', !open);
+    $('user-menu-btn').setAttribute('aria-expanded', String(open));
+  }
+  document.addEventListener('click', e => { if (!e.target.closest('#user-chip')) { const m = document.getElementById('user-menu'); if (m) m.classList.add('hidden'); } });
+  function sendFeedback() {
+    const sess = getSession();
+    if (sess && sess.role === 'owner') {
+      openModal('modal-ask-advice');
+      const t = $('req-text-input'); if (!t.value) t.value = 'Апп-ын санал: ';
+      t.focus();
+    } else toast('Санал, алдаагаа системийн админд мэдэгдээрэй.', 'info');
+  }
   function renderChrome(sess) {
     const R = sess && ROLES[sess.role];
     $('header-sub').textContent = R ? R.sub : 'Зөвлөх үйлчилгээ';
@@ -436,7 +452,7 @@ const App = (() => {
       </div>` : '';
     const p = Cloud.profile || {};
     $('owner-initials').textContent = initials(p.full_name); $('owner-name').textContent = p.full_name || '';
-    $('owner-code').textContent = p.code || '—'; $('owner-location').textContent = p.soum || 'Байршил оруулаагүй';
+    $('owner-code').textContent = p.code || '—'; $('owner-location').textContent = p.soum ? p.soum.replace(/\s*(\d+)\s*-?\s*р\s*баг/i, ', $1-р баг').replace(/^,\s*/, '') : 'Байршил оруулаагүй';
     // Шинээр ирсэн зөвлөгөөг онцолж харуулна
     const fresh = state.requests.filter(r => r.status === 'answered' && r.helpful === null);
     $('owner-news').innerHTML = fresh.length ? `
@@ -445,8 +461,22 @@ const App = (() => {
         <span class="w-11 h-11 rounded-full bg-brand-600 text-white flex items-center justify-center text-lg shrink-0"><i class="fa-solid fa-envelope-open-text"></i></span>
         <span class="flex-1"><span class="block font-extrabold text-brand-900">Танд ${fresh.length} зөвлөгөө ирсэн байна</span>
         <span class="block text-xs text-brand-800">Энд дарж уншаарай</span></span><i class="fa-solid fa-chevron-right text-brand-700"></i></button>` : '';
+    const waiting = state.requests.filter(r => r.status !== 'answered').length;
+    if (!fresh.length && waiting) $('owner-news').innerHTML = `
+      <button onclick="App.switchOwnerTab('history'); document.getElementById('owner-tabs').scrollIntoView({behavior:'smooth'})"
+        class="w-full flex items-center gap-3 bg-white border border-slate-200 rounded-2xl p-4 text-left">
+        <span class="w-11 h-11 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center text-lg shrink-0"><i class="fa-solid fa-hourglass-half"></i></span>
+        <span class="flex-1"><span class="block font-extrabold text-slate-900">${waiting} асуулт хариу хүлээж байна</span>
+        <span class="block text-xs text-slate-500">Хариу ирэхэд энд мэдэгдэнэ</span></span><i class="fa-solid fa-chevron-right text-slate-400"></i></button>`;
     const total = SEED.modules.reduce((s, m) => s + m.lessons.length, 0);
-    $('owner-learning-progress').textContent = `${Math.round(Object.keys(state.learning.done).length / total * 100)}% дууссан`;
+    const pct = Math.round(Object.keys(state.learning.done).length / total * 100);
+    $('owner-learning-progress').textContent = `${pct}% дууссан`;
+    $('owner-learning-bar').style.width = pct + '%';
+    let next = null;
+    SEED.modules.some((m, mi) => m.lessons.some((l, li) => !state.learning.done[lessonKey(m.id, li)] && (next = { mi, li, l })));
+    $('owner-learning-next').innerHTML = next
+      ? `<button onclick="App.openLesson(${next.mi}, ${next.li})" class="btn-primary w-full mt-3 py-2.5 text-sm text-left px-3.5 flex items-center gap-2"><i class="fa-solid fa-play"></i><span class="flex-1 truncate">Дараагийн хичээл: ${esc(next.l.title)}</span><span class="text-xs text-brand-100 shrink-0">${next.l.min} мин</span></button>`
+      : `<a href="#learning" class="block mt-3 text-sm font-bold text-brand-700"><i class="fa-solid fa-award mr-1"></i>Бүх хичээл дууссан — шалгалт өгөх →</a>`;
     if (!$('harvest-date').value) $('harvest-date').value = new Date().toISOString().slice(0, 10);
     switchOwnerTab(ui.ownerTab);
     renderOwnerRequests(); renderHarvests(); renderCalendar();
@@ -600,16 +630,41 @@ const App = (() => {
     state.harvests = state.harvests.filter(h => h.id !== id); renderHarvests();
     sync(Cloud.deleteHarvest(id));
   }
+  // Хуанли: өнөөдрийн огноогоор одоо хийх ажлыг олж, түүнээс эхлэн жилийн дарааллаар харуулна
+  function calRange(c) {
+    const f = c.from, t = c.to;
+    return f[0] === t[0] ? `${f[0]}-р сарын ${f[1]} – ${t[1]}` : `${f[0]}-р сарын ${f[1]} – ${t[0]}-р сарын ${t[1]}`;
+  }
+  function calendarFromToday(today = new Date()) {
+    const md = (today.getMonth() + 1) * 100 + today.getDate(), key = a => a[0] * 100 + a[1];
+    const list = SEED.calendar;
+    let i = list.findIndex(c => key(c.from) <= md && md <= key(c.to));
+    if (i < 0) i = Math.max(0, list.findIndex(c => key(c.from) > md));
+    return list.slice(i).concat(list.slice(0, i));
+  }
   function renderCalendar() {
-    $('calendar-list').innerHTML = SEED.calendar.map(c => `
-      <div class="p-3.5 rounded-xl ${c.now ? 'bg-brand-50 border border-brand-200' : 'bg-slate-50 border border-slate-200'}">
-        <div class="flex items-center justify-between mb-1 gap-2">
-          <span class="text-xs font-extrabold px-2 py-0.5 rounded ${c.now ? 'text-brand-800 bg-brand-200/70' : 'text-slate-600 bg-slate-200'}">${c.now ? 'Одоо хийх ажил' : 'Шат'}</span>
-          <span class="text-xs font-semibold text-slate-500">${c.range}</span>
+    const items = calendarFromToday();
+    $('calendar-list').innerHTML = items.map((c, i) => {
+      const badge = i === 0 ? '<span class="text-xs font-extrabold px-2 py-0.5 rounded text-white bg-brand-600">Одоо</span>'
+        : i === 1 ? '<span class="text-xs font-extrabold px-2 py-0.5 rounded text-amber-900 bg-amber-100">Дараагийн ажил</span>'
+        : '<span class="text-xs font-bold px-2 py-0.5 rounded text-slate-500 bg-slate-100">Удахгүй</span>';
+      return `
+      <div class="p-4 rounded-xl ${i === 0 ? 'bg-brand-50 border-2 border-brand-300' : 'bg-white border border-slate-200'}">
+        <div class="flex items-center justify-between mb-1.5 gap-2">${badge}
+          <span class="text-xs font-semibold text-slate-500">${calRange(c)}</span>
         </div>
-        <h4 class="font-bold text-sm text-slate-900">${c.title}</h4>
-        <p class="text-xs text-slate-600 mt-1 leading-relaxed">${c.text}</p>
-      </div>`).join('');
+        <h4 class="font-bold text-base text-slate-900">${c.title}</h4>
+        <p class="text-sm text-slate-600 mt-1 leading-relaxed">${c.text}</p>
+      </div>`; }).join('');
+    const now = items[0];
+    $('owner-now').innerHTML = `
+      <button onclick="App.switchOwnerTab('calendar'); document.getElementById('owner-tabs').scrollIntoView({behavior:'smooth'})" class="tile w-full">
+        <span class="flex items-center justify-between gap-2"><span class="text-xs font-extrabold px-2 py-0.5 rounded text-white bg-brand-600"><i class="fa-solid fa-calendar-check mr-1"></i>Одоо хийх ажил</span>
+        <span class="text-xs font-semibold text-slate-500">${calRange(now)}</span></span>
+        <span class="block font-extrabold text-slate-900 mt-2">${now.title}</span>
+        <span class="block text-sm text-slate-600 mt-1 leading-relaxed">${now.text}</span>
+        <span class="block text-xs font-bold text-brand-700 mt-2">Бүтэн хуанли харах →</span>
+      </button>`;
   }
 
   // ------------------------------------------------------------ ADVISOR
@@ -1286,7 +1341,7 @@ const App = (() => {
   document.addEventListener('DOMContentLoaded', init);
 
   return {
-    toast, openModal, closeModal, toggleOffline, login, logout, toggleOwnerRegister, toggleStaffRegister,
+    toast, openModal, closeModal, toggleOffline, login, logout, toggleUserMenu, sendFeedback, toggleOwnerRegister, toggleStaffRegister,
     refreshSysadmin, renderSaUsers, saApprove, saSetRole, saBlock, saEdit, saveSaEdit,
     switchOwnerTab, rateAdvice, attachRequestPhoto, toggleVoiceRecord, submitNewAdviceRequest, addHarvest, deleteHarvest,
     filterAdvisor, selectAdvisorRequest, forwardToAgronomist, sendFinalAdvice, useKbSuggestion, openInspection, submitInspection,
