@@ -34,6 +34,9 @@ create policy board_insert on public.board for insert to authenticated
 create policy board_delete on public.board for delete to authenticated
   using (created_by = auth.uid() or public.my_role() in ('admin','superadmin'));
 
+-- Хүснэгтийн эрх (RLS-ээс гадна заавал хэрэгтэй)
+grant select, insert, delete on public.board to authenticated;
+
 -- Эрхлэгчид харагдах зөвлөхүүд: ижил сумын зөвлөх эхэнд; зөвхөн нэр, утас, сум.
 create or replace function public.my_advisors()
 returns table (full_name text, phone text, soum text)
@@ -46,3 +49,6 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.my_advisors() from public;
 grant execute on function public.my_advisors() to authenticated;
+
+-- API-д шинэ хүснэгтийг шууд таниулна
+notify pgrst, 'reload schema';
