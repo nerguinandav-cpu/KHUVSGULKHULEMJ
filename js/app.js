@@ -806,14 +806,24 @@ const App = (() => {
           <p class="text-xs text-slate-400 mt-1">${timeAgo(b.at)}</p></div>`).join('')}</div>`
       : emptyLine('Сургууль, дэлгүүр ногоо авах хүсэлт ирэхэд энд харагдана.'));
 
-    // Арга хэмжээ
-    const today = new Date().toISOString().slice(0, 10);
-    const events = boardOf('event').filter(e => !e.eventDate || e.eventDate >= today).sort((a, b) => String(a.eventDate).localeCompare(String(b.eventDate))).slice(0, 3);
-    const eventCard = boardCard('fa-calendar-day', 'bg-violet-100 text-violet-700', 'Удахгүй болох', events.length
-      ? `<div class="space-y-2">${events.map(e => `<div class="flex gap-3 items-start">
-          <div class="w-12 shrink-0 text-center bg-violet-50 rounded-xl py-1.5">${e.eventDate ? `<span class="block text-[10px] font-bold text-violet-700">${new Date(e.eventDate).getMonth() + 1}-р сар</span><span class="block text-lg font-extrabold text-violet-900 leading-none">${new Date(e.eventDate).getDate()}</span>` : '<i class="fa-solid fa-calendar text-violet-600"></i>'}</div>
-          <div><p class="font-bold text-slate-900">${esc(e.title)}</p><p class="text-sm text-slate-600">${esc(e.place)}${e.body ? ' • ' + esc(e.body) : ''}</p></div></div>`).join('')}</div>`
-      : emptyLine('Сургалт, үзэсгэлэн, үр тараах өдөр зарлагдахаар энд гарна.'));
+    // Цаг үеийн мэдээлэл (зурагтай): зөвлөх, агрономич, хяналт оруулна
+    const evs = boardOf('event').sort((a, b) => b.at - a.at).slice(0, 4);
+    const evDate = (e) => e.eventDate ? `<span class="inline-flex items-center gap-1 text-xs font-bold text-violet-700 bg-violet-50 px-2 py-0.5 rounded-md"><i class="fa-solid fa-calendar-day"></i>${fmtDay(e.eventDate)}</span>` : '';
+    const evMeta = (e) => `<p class="text-xs text-slate-400 mt-1.5">${e.place ? esc(e.place) + ' • ' : ''}${esc(e.author || '')} • ${timeAgo(e.at)}</p>`;
+    const eventCard = boardCard('fa-newspaper', 'bg-violet-100 text-violet-700', 'Цаг үеийн мэдээлэл', evs.length
+      ? `<div class="space-y-4">${evs.map((e, i) => i === 0 ? `
+          <article>
+            ${e.photoUrl ? `<img src="${e.photoUrl}" alt="${esc(e.title)}" loading="lazy" class="w-full max-h-72 object-cover rounded-xl border border-slate-200 mb-3">` : ''}
+            ${evDate(e)}
+            <h4 class="font-extrabold text-slate-900 text-lg mt-1 leading-snug">${esc(e.title)}</h4>
+            ${e.body ? `<p class="text-sm text-slate-700 mt-1 leading-relaxed">${nl2br(e.body)}</p>` : ''}${evMeta(e)}
+          </article>` : `
+          <article class="flex gap-3 items-start pt-4 border-t border-slate-100">
+            ${e.photoUrl ? `<img src="${e.photoUrl}" alt="" loading="lazy" class="w-20 h-20 rounded-xl object-cover border border-slate-200 shrink-0">` : '<span class="w-20 h-20 rounded-xl bg-violet-50 text-violet-400 flex items-center justify-center text-2xl shrink-0"><i class="fa-solid fa-newspaper"></i></span>'}
+            <div class="min-w-0">${evDate(e)}<h4 class="font-bold text-slate-900 mt-0.5">${esc(e.title)}</h4>
+              ${e.body ? `<p class="text-sm text-slate-600 mt-0.5 line-clamp-2">${esc(e.body)}</p>` : ''}${evMeta(e)}</div>
+          </article>`).join('')}</div>`
+      : emptyLine('Зөвлөх, агрономич, аймгийн мэргэжилтнүүдийн мэдээ, сургалт, үзэсгэлэн энд гарна.'), 'sm:col-span-2');
 
     // Шилдэг туршлага
     const st = boardOf('story')[0];
@@ -821,12 +831,12 @@ const App = (() => {
       ? `<p class="font-bold text-slate-900">${esc(st.title)}</p><p class="text-sm text-slate-600 mt-1 leading-relaxed">${nl2br(st.body)}</p><p class="text-xs text-slate-400 mt-2">${esc(st.place)}${st.place ? ' • ' : ''}${timeAgo(st.at)}</p>`
       : emptyLine('Бусад эрхлэгчдийн амжилттай туршлага энд хуваалцагдана.'));
 
-    $('owner-board').innerHTML = [priceCard, advCard, harvCard, buyerCard, eventCard, storyCard].join('');
+    $('owner-board').innerHTML = [eventCard, priceCard, advCard, harvCard, buyerCard, storyCard].join('');
   }
 
   // ------------------------------------------------------------ ЗӨВЛӨХ: САМБАРТ МЭДЭЭ ОРУУЛАХ
   const POST_KINDS = {
-    news: ['fa-bullhorn', 'Зар мэдээ'], price: ['fa-tags', 'Захын үнэ'], buyer: ['fa-handshake', 'Худалдан авагч'], event: ['fa-calendar-day', 'Арга хэмжээ'], story: ['fa-trophy', 'Туршлага']
+    news: ['fa-bullhorn', 'Зар мэдээ'], price: ['fa-tags', 'Захын үнэ'], buyer: ['fa-handshake', 'Худалдан авагч'], event: ['fa-newspaper', 'Цаг үеийн мэдээ'], story: ['fa-trophy', 'Туршлага']
   };
   const CROPS = ['Өргөст хэмх', 'Улаан лооль', 'Чинжүү', 'Байцаа', 'Төмс', 'Лууван', 'Сонгино', 'Навчит ногоо'];
   function renderPostForm() {
@@ -845,9 +855,18 @@ const App = (() => {
       buyer: `${f('post-title', 'Хэн авах вэ', '<input id="post-title" required class="input" placeholder="Жишээ: Мөрөнгийн 3-р сургуулийн гал тогоо">')}
         <div class="grid grid-cols-2 gap-3">${f('post-crop', 'Таримал', cropSel)}${f('post-phone', 'Холбогдох утас', '<input id="post-phone" type="tel" class="input" placeholder="99xxxxxx">')}</div>
         ${f('post-body', 'Хэмжээ, нөхцөл', '<input id="post-body" class="input" placeholder="Жишээ: 7 хоногт 50 кг, 6000₮/кг">')}`,
-      event: `${f('post-title', 'Арга хэмжээ', '<input id="post-title" required class="input" placeholder="Жишээ: Хүлэмжийн өвөлжилтийн сургалт">')}
-        <div class="grid grid-cols-2 gap-3">${f('post-date', 'Огноо', '<input id="post-date" type="date" required class="input">')}${f('post-place', 'Хаана', '<input id="post-place" class="input" placeholder="Сумын соёлын төв">')}</div>
-        ${f('post-body', 'Нэмэлт мэдээлэл', '<input id="post-body" class="input" placeholder="Жишээ: 10:00 цагаас, үнэгүй">')}`,
+      event: `${f('post-title', 'Гарчиг', '<input id="post-title" required maxlength="120" class="input" placeholder="Жишээ: Хүлэмжийн өвөлжилтийн сургалт боллоо">')}
+        <div>
+          <span class="block text-xs font-bold text-slate-700 mb-1">Зураг (сонголттой)</span>
+          <label class="cursor-pointer flex items-center gap-3 p-3 rounded-xl border-2 border-dashed ${ui.postPhoto ? 'border-brand-500 bg-brand-50' : 'border-slate-300 hover:bg-slate-50'}">
+            ${ui.postPhoto ? `<img src="${ui.postPhoto}" alt="" class="w-16 h-16 rounded-lg object-cover">` : '<span class="w-16 h-16 rounded-lg bg-slate-100 text-slate-400 flex items-center justify-center text-xl"><i class="fa-solid fa-camera"></i></span>'}
+            <span class="text-sm font-semibold text-slate-700">${ui.postPhoto ? 'Зураг сонгосон — солих бол дарна уу' : 'Зураг авах эсвэл сонгох'}</span>
+            <input type="file" accept="image/*" class="hidden" onchange="App.attachPostPhoto(this)">
+          </label>
+          ${ui.postPhoto ? '<button type="button" onclick="App.clearPostPhoto()" class="text-xs font-bold text-red-600 mt-1">Зургийг хасах</button>' : ''}
+        </div>
+        ${f('post-body', 'Мэдээлэл', '<textarea id="post-body" rows="3" class="input font-medium" placeholder="Юу болсон / болох вэ, хэнд хамаатай вэ"></textarea>')}
+        <div class="grid grid-cols-2 gap-3">${f('post-date', 'Огноо (болох бол)', '<input id="post-date" type="date" class="input">')}${f('post-place', 'Хаана', '<input id="post-place" class="input" placeholder="Жишээ: Мөрөн, соёлын төв">')}</div>`,
       story: `${f('post-title', 'Гарчиг', '<input id="post-title" required class="input" placeholder="Жишээ: 6×12 м хүлэмжээс 800 кг улаан лооль">')}
         ${f('post-body', 'Туршлага', '<textarea id="post-body" rows="4" required class="input font-medium" placeholder="Юу хийснээр амжилтад хүрсэн бэ?"></textarea>')}
         ${f('post-place', 'Хэний туршлага', '<input id="post-place" class="input" placeholder="Жишээ: Тариалан сум, Д. Бат">')}`
@@ -863,16 +882,35 @@ const App = (() => {
       </div>`).join('') : '<p class="text-sm text-slate-500 py-2">Одоогоор оруулсан мэдээ алга.</p>';
   }
   function setPostKind(k) { ui.postKind = k; renderPostForm(); }
+  async function attachPostPhoto(input) {
+    const f = input.files && input.files[0]; if (!f) return;
+    try { const { url } = await compressImage(f); ui.postPhoto = url; rerenderKeepingInput(); }
+    catch (e) { toast('Зургийг уншиж чадсангүй.', 'error'); }
+  }
+  function clearPostPhoto() { ui.postPhoto = null; rerenderKeepingInput(); }
+  // Зураг сонгоход бичсэн текст арилахгүй байхаар хадгалж сэргээнэ
+  function rerenderKeepingInput() {
+    const vals = {}; document.querySelectorAll('#post-fields [id]').forEach(el => { if ('value' in el && el.type !== 'file') vals[el.id] = el.value; });
+    renderPostForm();
+    Object.entries(vals).forEach(([id, v]) => { const el = $(id); if (el) el.value = v; });
+  }
+  // Мэдээ оруулах хэсэг нэг л байна; зөвлөх, агрономич, хяналтын дэлгэц рүү зөөж харуулна
+  function mountPostCard(view) {
+    const slot = document.querySelector(`#view-${view} .post-slot`), card = $('post-card');
+    if (slot && card && card.parentElement !== slot) slot.appendChild(card);
+    renderPostForm();
+  }
   async function submitPost(e) {
     e.preventDefault();
     const v = (id) => { const el = $(id); return el ? el.value.trim() : ''; };
     const k = ui.postKind || 'news';
     const b = { id: Cloud.newId(), kind: k, title: v('post-title'), body: v('post-body'), crop: v('post-crop'), place: v('post-place'),
       phone: v('post-phone'), eventDate: v('post-date') || null, price: k === 'price' ? Number(v('post-price')) : null,
-      author: (Cloud.profile && Cloud.profile.full_name) || 'Зөвлөх' };
+      photoUrl: k === 'event' ? (ui.postPhoto || '') : '',
+      author: (Cloud.profile && Cloud.profile.full_name) || 'Ажилтан' };
     try {
       const row = await Cloud.addBoard(b);
-      state.board.unshift(row); renderPostForm();
+      state.board.unshift(row); if (k === 'event') ui.postPhoto = null; renderPostForm();
       toast('Эрхлэгчдийн самбарт нийтэллээ.', 'success');
     } catch (err) {
       toast(/board|relation|schema/i.test(err.message) ? 'Самбарын хүснэгт үүсээгүй байна. supabase/board.sql-ийг ажиллуулна уу.' : 'Хадгалж чадсангүй: ' + err.message, 'error');
@@ -897,7 +935,7 @@ const App = (() => {
   function renderAdvisor() {
     const nm = (Cloud.profile && Cloud.profile.full_name) || 'Зөвлөх';
     $('advisor-initials').textContent = initials(nm); $('advisor-greet').textContent = `Сайн байна уу, ${nm}`;
-    renderPostForm();
+    mountPostCard('advisor');
     const R = state.requests, cnt = s => R.filter(r => r.status === s).length;
     const kpis = [['Шинэ хүсэлт', cnt('new'), 'text-red-600', 'fa-inbox'], ['Агрономичид очсон', cnt('expert'), 'text-amber-600', 'fa-share-nodes'],
       ['Хариулсан', cnt('answered'), 'text-brand-700', 'fa-check-double'], ['Талбайн үзлэг', state.inspections.length, 'text-earth-600', 'fa-clipboard-check']];
@@ -1028,6 +1066,7 @@ const App = (() => {
   // ------------------------------------------------------------ AGRONOMIST
   function renderAgronomist() {
     $('agro-name').textContent = (Cloud.profile && Cloud.profile.full_name) || 'Агрономич';
+    mountPostCard('agronomist');
     const cases = state.requests.filter(r => r.status === 'expert');
     const pending = cases.filter(c => !c.expertOpinion);
     $('agro-case-count').textContent = `${pending.length} хүлээгдэж буй`;
@@ -1139,6 +1178,7 @@ const App = (() => {
   // ------------------------------------------------------------ ADMIN
   const usageColor = u => u >= 92 ? '#15803d' : u >= 88 ? '#eab308' : '#ef4444';
   function renderAdmin() {
+    mountPostCard('admin');
     const R = state.requests, rated = R.filter(r => r.helpful !== null);
     const success = rated.length ? (94.6 * 50 + rated.filter(r => r.helpful).length * 100) / (50 + rated.length) : 94.6;
     const kpis = [
@@ -1559,7 +1599,7 @@ const App = (() => {
   document.addEventListener('DOMContentLoaded', init);
 
   return {
-    toast, openModal, closeModal, toggleOffline, login, logout, toggleUserMenu, sendFeedback, toggleTask, toggleOwnerTab, setPostKind, submitPost, deletePost, toggleOwnerRegister, toggleStaffRegister,
+    toast, openModal, closeModal, toggleOffline, login, logout, toggleUserMenu, sendFeedback, toggleTask, toggleOwnerTab, setPostKind, attachPostPhoto, clearPostPhoto, submitPost, deletePost, toggleOwnerRegister, toggleStaffRegister,
     refreshSysadmin, renderSaUsers, saApprove, saSetRole, saBlock, saEdit, saveSaEdit,
     switchOwnerTab, rateAdvice, attachRequestPhoto, toggleVoiceRecord, submitNewAdviceRequest, addHarvest, deleteHarvest,
     filterAdvisor, selectAdvisorRequest, forwardToAgronomist, sendFinalAdvice, useKbSuggestion, openInspection, submitInspection,

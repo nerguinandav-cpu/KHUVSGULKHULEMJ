@@ -33,7 +33,7 @@ const Cloud = (() => {
     tags: k.tags || [], author: k.author, verified: k.verified, createdAt: ms(k.created_at) });
   const fromBoard = (b) => ({ id: Number(b.id), kind: b.kind, title: b.title, body: b.body, crop: b.crop,
     price: b.price === null ? null : Number(b.price), place: b.place, phone: b.phone, eventDate: b.event_date,
-    author: b.author, mine: b.created_by === (profile && profile.id), at: ms(b.created_at) });
+    author: b.author, photoUrl: b.photo_url || '', mine: b.created_by === (profile && profile.id), at: ms(b.created_at) });
   const toKb = (k) => ({ id: k.id, crop: k.crop, category: k.category || '', topic: k.topic, cause: k.cause || '', action: k.action || '',
     tags: k.tags || [], author: k.author || '', verified: k.verified !== false });
 
@@ -116,7 +116,7 @@ const Cloud = (() => {
     async addAlert(a) { check(await sb.from('alerts').insert({ id: a.id, type: a.type, soum: a.soum, text: a.text })); },
     async addBoard(b) {
       const row = check(await sb.from('board').insert({ id: b.id, kind: b.kind, title: b.title || '', body: b.body || '', crop: b.crop || '',
-        price: b.price ?? null, place: b.place || '', phone: b.phone || '', event_date: b.eventDate || null, author: b.author || '' }).select().single());
+        price: b.price ?? null, place: b.place || '', phone: b.phone || '', event_date: b.eventDate || null, author: b.author || '', photo_url: b.photoUrl || '' }).select().single());
       return fromBoard(row);
     },
     async deleteBoard(id) { check(await sb.from('board').delete().eq('id', id)); },

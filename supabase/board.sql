@@ -1,6 +1,6 @@
 -- =====================================================================
 -- Мэдээллийн самбар: зар мэдээ, зах зээлийн үнэ, худалдан авагч, шилдэг туршлага,
--- арга хэмжээ. Зөвлөх (болон хяналт, админ) оруулна; бүгд уншина.
+-- цаг үеийн мэдээлэл (зурагтай). Зөвлөх, агрономич, хяналт, админ оруулна; бүгд уншина.
 -- Мөн эрхлэгч өөрийн зөвлөхийн нэр, утсыг харах функц.
 -- Supabase → SQL Editor → энэ файлыг бүтнээр нь хуулж → Run. Дахин ажиллуулж болно.
 -- =====================================================================
@@ -21,6 +21,8 @@ create table if not exists public.board (
 -- 'news' (зар мэдээ) төрлийг хуучин хүснэгтэд нэмнэ
 alter table public.board drop constraint if exists board_kind_check;
 alter table public.board add constraint board_kind_check check (kind in ('news','price','buyer','story','event'));
+-- Цаг үеийн мэдээний зураг (шахсан зураг, data URL)
+alter table public.board add column if not exists photo_url text not null default '';
 alter table public.board enable row level security;
 drop policy if exists board_select on public.board;
 drop policy if exists board_insert on public.board;
@@ -28,7 +30,7 @@ drop policy if exists board_delete on public.board;
 create policy board_select on public.board for select to authenticated
   using (public.my_role() is not null);
 create policy board_insert on public.board for insert to authenticated
-  with check (public.my_role() in ('advisor','admin','superadmin'));
+  with check (public.my_role() in ('advisor','agronomist','admin','superadmin'));
 create policy board_delete on public.board for delete to authenticated
   using (created_by = auth.uid() or public.my_role() in ('admin','superadmin'));
 
