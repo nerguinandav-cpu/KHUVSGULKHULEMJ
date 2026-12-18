@@ -480,7 +480,7 @@ const App = (() => {
       : `<a href="#learning" class="block mt-3 text-sm font-bold text-brand-700"><i class="fa-solid fa-award mr-1"></i>Бүх хичээл дууссан — шалгалт өгөх →</a>`;
     if (!$('harvest-date').value) $('harvest-date').value = new Date().toISOString().slice(0, 10);
     switchOwnerTab(ui.ownerTab);
-    renderOwnerRequests(); renderHarvests(); renderCalendar(); renderWeather(); renderOwnerBoard(); loadWeather();
+    renderOwnerRequests(); renderHarvests(); renderCalendar(); renderOwnerAds(); renderWeather(); renderOwnerBoard(); loadWeather();
   }
   function switchOwnerTab(tab) {
     ui.ownerTab = tab;
@@ -739,6 +739,20 @@ const App = (() => {
   }
 
   const boardOf = (k) => state.board.filter(b => b.kind === k);
+  // Зар мэдээ: сүүлийн 30 хоногийн 3 мэдээ, цаг агаарын дээр
+  function renderOwnerAds() {
+    const ads = boardOf('news').filter(n => Date.now() - n.at < 30 * 86400000).sort((a, b) => b.at - a.at).slice(0, 3);
+    $('owner-ads').innerHTML = ads.length ? `
+      <div class="card overflow-hidden border-sky-200">
+        <div class="bg-sky-600 text-white px-4 py-2 text-sm font-extrabold flex items-center gap-2"><i class="fa-solid fa-bullhorn"></i>Зар мэдээ</div>
+        <div class="divide-y divide-slate-100">${ads.map((n, i) => `
+          <div class="p-4 ${i === 0 ? 'bg-sky-50/60' : ''}">
+            <p class="font-extrabold text-slate-900 ${i === 0 ? 'text-base' : 'text-sm'}">${esc(n.title)}</p>
+            ${n.body ? `<p class="text-sm text-slate-700 mt-1 leading-relaxed">${nl2br(n.body)}</p>` : ''}
+            <p class="text-xs text-slate-400 mt-1.5"><i class="fa-solid fa-user-tie mr-1"></i>${esc(n.author || 'Зөвлөх')} • ${timeAgo(n.at)}</p>
+          </div>`).join('')}</div>
+      </div>` : '';
+  }
   function boardCard(icon, color, title, inner, extra = '') {
     return `<div class="card p-4 ${extra}"><h3 class="font-extrabold text-slate-900 flex items-center gap-2 mb-3"><span class="w-8 h-8 rounded-lg ${color} flex items-center justify-center text-sm"><i class="fa-solid ${icon}"></i></span>${title}</h3>${inner}</div>`;
   }
@@ -806,16 +820,19 @@ const App = (() => {
 
   // ------------------------------------------------------------ ЗӨВЛӨХ: САМБАРТ МЭДЭЭ ОРУУЛАХ
   const POST_KINDS = {
-    price: ['fa-tags', 'Захын үнэ'], buyer: ['fa-handshake', 'Худалдан авагч'], event: ['fa-calendar-day', 'Арга хэмжээ'], story: ['fa-trophy', 'Туршлага']
+    news: ['fa-bullhorn', 'Зар мэдээ'], price: ['fa-tags', 'Захын үнэ'], buyer: ['fa-handshake', 'Худалдан авагч'], event: ['fa-calendar-day', 'Арга хэмжээ'], story: ['fa-trophy', 'Туршлага']
   };
   const CROPS = ['Өргөст хэмх', 'Улаан лооль', 'Чинжүү', 'Байцаа', 'Төмс', 'Лууван', 'Сонгино', 'Навчит ногоо'];
   function renderPostForm() {
-    const k = ui.postKind || 'price';
+    const k = ui.postKind || 'news';
     $('post-kinds').innerHTML = Object.entries(POST_KINDS).map(([key, [ic, l]]) =>
       `<button type="button" onclick="App.setPostKind('${key}')" class="py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition ${key === k ? 'bg-white text-brand-800 shadow-sm' : 'text-slate-600'}"><i class="fa-solid ${ic} mr-1"></i>${l}</button>`).join('');
     const cropSel = `<select id="post-crop" class="input">${CROPS.map(c => `<option>${c}</option>`).join('')}</select>`;
     const f = (id, label, html) => `<div><label class="block text-xs font-bold text-slate-700 mb-1" for="${id}">${label}</label>${html}</div>`;
     const fields = {
+      news: `${f('post-title', 'Гарчиг', '<input id="post-title" required maxlength="120" class="input" placeholder="Жишээ: Үр, бордоо тараах хуваарь гарлаа">')}
+        ${f('post-body', 'Мэдээлэл', '<textarea id="post-body" rows="3" class="input font-medium" placeholder="Дэлгэрэнгүй: хэзээ, хаана, юу хийх вэ"></textarea>')}
+        <p class="text-xs text-slate-500">Эрхлэгчийн нүүр хуудасны хамгийн дээд хэсэгт, цаг агаарын дээр гарна.</p>`,
       price: `<div class="grid grid-cols-2 gap-3">${f('post-crop', 'Таримал', cropSel)}${f('post-price', 'Үнэ (₮/кг)', '<input id="post-price" type="number" min="1" step="1" required class="input" placeholder="Жишээ: 6500">')}</div>
         ${f('post-place', 'Зах / дэлгүүр', '<input id="post-place" class="input" placeholder="Жишээ: Мөрөнгийн төв зах" value="Мөрөнгийн төв зах">')}
         <p class="text-xs text-slate-500">Таримал бүрийг тусад нь оруулна. Эрхлэгчид хамгийн сүүлийн үнэ, өмнөхөөс өссөн/буурсан хувь харагдана.</p>`,
@@ -843,7 +860,7 @@ const App = (() => {
   async function submitPost(e) {
     e.preventDefault();
     const v = (id) => { const el = $(id); return el ? el.value.trim() : ''; };
-    const k = ui.postKind || 'price';
+    const k = ui.postKind || 'news';
     const b = { id: Cloud.newId(), kind: k, title: v('post-title'), body: v('post-body'), crop: v('post-crop'), place: v('post-place'),
       phone: v('post-phone'), eventDate: v('post-date') || null, price: k === 'price' ? Number(v('post-price')) : null,
       author: (Cloud.profile && Cloud.profile.full_name) || 'Зөвлөх' };

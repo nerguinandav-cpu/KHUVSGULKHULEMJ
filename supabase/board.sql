@@ -1,12 +1,12 @@
 -- =====================================================================
--- Мэдээллийн самбар: зах зээлийн үнэ, худалдан авагч, шилдэг туршлага,
+-- Мэдээллийн самбар: зар мэдээ, зах зээлийн үнэ, худалдан авагч, шилдэг туршлага,
 -- арга хэмжээ. Зөвлөх (болон хяналт, админ) оруулна; бүгд уншина.
 -- Мөн эрхлэгч өөрийн зөвлөхийн нэр, утсыг харах функц.
 -- Supabase → SQL Editor → энэ файлыг бүтнээр нь хуулж → Run. Дахин ажиллуулж болно.
 -- =====================================================================
 create table if not exists public.board (
   id          bigint primary key,
-  kind        text not null check (kind in ('price','buyer','story','event')),
+  kind        text not null check (kind in ('news','price','buyer','story','event')),
   title       text not null default '',
   body        text not null default '',
   crop        text not null default '',
@@ -18,6 +18,9 @@ create table if not exists public.board (
   created_by  uuid default auth.uid(),
   created_at  timestamptz not null default now()
 );
+-- 'news' (зар мэдээ) төрлийг хуучин хүснэгтэд нэмнэ
+alter table public.board drop constraint if exists board_kind_check;
+alter table public.board add constraint board_kind_check check (kind in ('news','price','buyer','story','event'));
 alter table public.board enable row level security;
 drop policy if exists board_select on public.board;
 drop policy if exists board_insert on public.board;
