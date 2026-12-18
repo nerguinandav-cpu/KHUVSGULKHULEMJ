@@ -913,7 +913,10 @@ const App = (() => {
       state.board.unshift(row); if (k === 'event') ui.postPhoto = null; renderPostForm();
       toast('Эрхлэгчдийн самбарт нийтэллээ.', 'success');
     } catch (err) {
-      toast(/board|relation|schema/i.test(err.message) ? 'Самбарын хүснэгт үүсээгүй байна. supabase/board.sql-ийг ажиллуулна уу.' : 'Хадгалж чадсангүй: ' + err.message, 'error');
+      const m = err.message || '';
+      const hint = /schema cache|does not exist/i.test(m) ? ' (Supabase SQL Editor-т: notify pgrst, \'reload schema\'; ажиллуулна уу)'
+        : /row-level security/i.test(m) ? ' (Таны бүртгэлд мэдээ оруулах эрх алга — админаар эрхээ баталгаажуулна уу)' : '';
+      toast('Нийтэлж чадсангүй: ' + m + hint, 'error');
     }
   }
   async function deletePost(id) {
